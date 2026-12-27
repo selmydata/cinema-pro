@@ -472,9 +472,10 @@ public final class MainActivity extends Activity {
         lensTile.setValue(selected == null ? "—" : "ID " + selected.id);
         lensTile.setOnClickListener(v -> toggleLensOverlay());
 
-        lookTile.setValue("Unavailable");
-        lookTile.setEnabled(false);
-        lookTile.setOnClickListener(v -> showLookUnavailable());
+        boolean hasLookModes = caps != null && caps.tonemapModes.length > 0;
+        lookTile.setValue(hasLookModes ? "STANDARD" : "—");
+        lookTile.setEnabled(hasLookModes);
+        lookTile.setOnClickListener(v -> showLookPicker());
 
         boolean hasHighFps = caps != null && !caps.highSpeedFpsRanges().isEmpty();
         captureFpsTile.setVisibility(hasHighFps ? View.VISIBLE : View.GONE);
@@ -744,9 +745,33 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void showLookUnavailable() {
-        SonySettingDialog.show(this, "LOOK",
-                Collections.singletonList("LOOK PROCESSING NOT AVAILABLE"), 0, null);
+    private void showLookPicker() {
+        if (capabilities == null || capabilities.tonemapModes.length == 0) {
+            toast("This camera does not expose tone-map modes");
+            return;
+        }
+        List<Integer> modes = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        addTonemapOption(modes, labels, CaptureRequest.TONEMAP_MODE_PRESET_CURVE, "STANDARD");
+        addTonemapOption(modes, labels, CaptureRequest.TONEMAP_MODE_HIGH_QUALITY, "HIGH QUALITY");
+        addTonemapOption(modes, labels, CaptureRequest.TONEMAP_MODE_FAST, "FAST");
+        addTonemapOption(modes, labels, CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE, "CONTRAST");
+        if (labels.isEmpty()) {
+            toast("No supported tone-map profiles");
+            return;
+        }
+        SonySettingDialog.show(this, "LOOK", labels, 0, index -> {
+            previewController.setTonemapMode(modes.get(index));
+            lookTile.setValue(labels.get(index));
+        });
+    }
+
+    private void addTonemapOption(List<Integer> modes, List<String> labels,
+                                  int mode, String label) {
+        if (capabilities != null && capabilities.supportsTonemapMode(mode)) {
+            modes.add(mode);
+            labels.add(label);
+        }
     }
 
     private void bindProjectTiles() {
