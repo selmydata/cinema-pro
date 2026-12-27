@@ -91,10 +91,13 @@ final class Camera2LensDiscovery implements AutoCloseable {
     }
 
     private void buildPhysicalMap() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return;
         try {
             for (String logicalId : manager.getCameraIdList()) {
+                // Logical camera IDs are available on all supported Camera2
+                // versions. Physical-camera relationships require API 28.
                 logicalIds.add(logicalId);
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) continue;
+
                 CameraCharacteristics c = manager.getCameraCharacteristics(logicalId);
                 Set<String> children = c.getPhysicalCameraIds();
                 if (children != null) {
