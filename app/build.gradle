@@ -32,7 +32,7 @@ tasks.register("prepareRecoveredResources", Sync) {
             configurations.debugRuntimeClasspath.files
                 .findAll { it.name.toLowerCase(Locale.ROOT).endsWith(".aar") }
                 .each { aar ->
-                    zipTree(aar).matching { include "res/values/attrs.xml" }.files
+                    zipTree(aar).matching { include "res/values/*.xml" }.files
                         .each { dependencyAttrsFile ->
                             def matcher = dependencyAttrsFile.getText("UTF-8") =~ /<attr\s+name=["']([^"']+)["']/
                             matcher.each { match -> dependencyOwnedAttrs.add(match[1]) }
