@@ -1,6 +1,6 @@
 # Building Cinema Pro
 
-This repository is being converted from an APK reverse-engineering workspace into an Android application project. The decompiled Sony implementation stays under `decompiled/sources/` as reference material. The app module consumes the recovered resources and assets directly from `apktool-out/res/` and `apktool-out/assets/`.
+This repository is being converted from an APK reverse-engineering workspace into an Android application project. The decompiled Sony implementation stays under `decompiled/sources/` as reference material. The app module builds from JADX's normalized resource tree and assets. A Gradle sync task replaces one invalid extracted NinePatch with its Apktool-decoded original before Android resource merging.
 
 ## Debug build
 
