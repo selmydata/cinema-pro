@@ -2,12 +2,14 @@ package com.selmydata.cinemapro;
 
 import android.content.Context;
 import android.graphics.SurfaceTexture;
+import android.graphics.Rect;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.MeteringRectangle;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.os.Build;
@@ -41,6 +43,9 @@ final class Camera2PreviewController implements AutoCloseable {
     private CameraCaptureSession session;
     private CaptureRequest.Builder previewRequest;
     private Surface surface;
+    private Rect activeArray;
+    private int maxAfRegions;
+    private int maxAeRegions;
     private int generation;
     private boolean closed;
 
@@ -147,6 +152,12 @@ final class Camera2PreviewController implements AutoCloseable {
         };
 
         try {
+            CameraCharacteristics characteristics = manager.getCameraCharacteristics(lens.parentId);
+            activeArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+            Integer afRegions = characteristics.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
+            Integer aeRegions = characteristics.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE);
+            maxAfRegions = afRegions == null ? 0 : afRegions;
+            maxAeRegions = aeRegions == null ? 0 : aeRegions;
             if (lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 OutputConfiguration output = new OutputConfiguration(surface);
                 output.setPhysicalCameraId(lens.id);
@@ -251,6 +262,82 @@ final class Camera2PreviewController implements AutoCloseable {
         updateRepeatingRequest();
     }
 
+    void focusAt(float x, float y, int viewWidth, int viewHeight) {
+        worker.post(() -> {
+            if (closed || session == null || device == null || previewRequest == null
+                    || activeArray == null || maxAfRegions <= 0
+                    || viewWidth <= 0 || viewHeight <= 0) return;
+            int sensorX = activeArray.left + Math.round((x / viewWidth) * activeArray.width());
+            int sensorY = activeArray.top + Math.round((y / viewHeight) * activeArray.height());
+            int halfWidth = Math.max(32, activeArray.width() / 12);
+            int halfHeight = Math.max(32, activeArray.height() / 12);
+            int left = Math.max(activeArray.left, sensorX - halfWidth);
+            int top = Math.max(activeArray.top, sensorY - halfHeight);
+            int right = Math.min(activeArray.right, sensorX + halfWidth);
+            int bottom = Math.min(activeArray.bottom, sensorY + halfHeight);
+            if (right <= left || bottom <= top) return;
+
+            MeteringRectangle region = new MeteringRectangle(
+                    new Rect(left, top, right, bottom), MeteringRectangle.METERING_WEIGHT_MAX);
+            try {
+                previewRequest.set(CaptureRequest.CONTROL_AF_MODE,
+                        CaptureRequest.CONTROL_AF_MODE_AUTO);
+                previewRequest.set(CaptureRequest.CONTROL_AF_REGIONS,
+                        new MeteringRectangle[]{region});
+                if (maxAeRegions > 0) {
+                    previewRequest.set(CaptureRequest.CONTROL_AE_REGIONS,
+                            new MeteringRectangle[]{region});
+                }
+                CaptureRequest.Builder trigger = device.createCaptureRequest(
+                        CameraDevice.TEMPLATE_PREVIEW);
+                trigger.addTarget(surface);
+                applyRequestValues(trigger);
+                trigger.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
+                trigger.set(CaptureRequest.CONTROL_AF_REGIONS, new MeteringRectangle[]{region});
+                if (maxAeRegions > 0) {
+                    trigger.set(CaptureRequest.CONTROL_AE_REGIONS,
+                            new MeteringRectangle[]{region});
+                }
+                trigger.set(CaptureRequest.CONTROL_AF_TRIGGER,
+                        CaptureRequest.CONTROL_AF_TRIGGER_START);
+                session.capture(trigger.build(), null, worker);
+                worker.postDelayed(() -> {
+                    if (closed || session == null || previewRequest == null) return;
+                    try {
+                        previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
+                                CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+                        session.setRepeatingRequest(previewRequest.build(), null, worker);
+                    } catch (CameraAccessException | IllegalStateException ignored) {}
+                }, 180L);
+            } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+                Listener listener = activeListener;
+                if (listener != null) error(listener, "Touch focus failed: " + e.getMessage());
+            }
+        });
+    }
+
+    void clearFocus() {
+        worker.post(() -> {
+            if (closed || session == null || previewRequest == null) return;
+            try {
+                previewRequest.set(CaptureRequest.CONTROL_AF_MODE, afMode);
+                previewRequest.set(CaptureRequest.CONTROL_AF_REGIONS, null);
+                previewRequest.set(CaptureRequest.CONTROL_AE_REGIONS, null);
+                previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
+                        CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+                session.setRepeatingRequest(previewRequest.build(), null, worker);
+            } catch (CameraAccessException | IllegalStateException | IllegalArgumentException ignored) {}
+        });
+    }
+
+    void stopPreview(Runnable onStopped) {
+        generation++;
+        worker.post(() -> {
+            releaseCamera();
+            if (onStopped != null) main.post(onStopped);
+        });
+    }
+
     void stopPreview() {
         generation++;
         worker.post(this::releaseCamera);
@@ -299,6 +386,9 @@ final class Camera2PreviewController implements AutoCloseable {
 
     private void releaseCamera() {
         previewRequest = null;
+        activeArray = null;
+        maxAfRegions = 0;
+        maxAeRegions = 0;
         if (session != null) {
             try { session.stopRepeating(); } catch (Exception ignored) {}
             session.close();
