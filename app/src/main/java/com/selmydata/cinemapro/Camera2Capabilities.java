@@ -7,6 +7,7 @@ import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.util.Range;
 import android.util.Size;
+import android.os.Build;
 import android.graphics.SurfaceTexture;
 
 import java.util.ArrayList;
@@ -17,6 +18,21 @@ import java.util.List;
 
 /** Immutable Camera2 capability snapshot for the currently selected Sony-style lens tile. */
 final class Camera2Capabilities {
+    static final class HighSpeedOption {
+        final Size size;
+        final Range<Integer> fpsRange;
+        HighSpeedOption(Size size, Range<Integer> fpsRange) {
+            this.size = size;
+            this.fpsRange = fpsRange;
+        }
+        @Override public boolean equals(Object other) {
+            if (!(other instanceof HighSpeedOption)) return false;
+            HighSpeedOption option = (HighSpeedOption) other;
+            return size.equals(option.size) && fpsRange.equals(option.fpsRange);
+        }
+        @Override public int hashCode() { return size.hashCode() * 31 + fpsRange.hashCode(); }
+    }
+
     final String cameraId;
     final Range<Integer> sensitivityRange;
     final Range<Long> exposureTimeRange;
@@ -25,6 +41,7 @@ final class Camera2Capabilities {
     final int[] awbModes;
     final int[] afModes;
     final int[] tonemapModes;
+    final List<HighSpeedOption> highSpeedOptions;
     final float[] apertures;
     final float minimumFocusDistance;
     final Size[] previewSizes;
@@ -38,7 +55,8 @@ final class Camera2Capabilities {
             Range<Long> exposureTimeRange,
             Range<Integer> exposureCompensationRange,
             Range<Integer>[] fpsRanges,
-            int[] awbModes, int[] afModes, int[] tonemapModes, float[] apertures,
+            int[] awbModes, int[] afModes, int[] tonemapModes,
+            List<HighSpeedOption> highSpeedOptions, float[] apertures,
             float minimumFocusDistance, Size[] previewSizes,
             boolean manualSensor, boolean manualPostProcessing,
             boolean opticalStabilization, boolean videoStabilization) {
@@ -50,6 +68,8 @@ final class Camera2Capabilities {
         this.awbModes = awbModes == null ? new int[0] : awbModes.clone();
         this.afModes = afModes == null ? new int[0] : afModes.clone();
         this.tonemapModes = tonemapModes == null ? new int[0] : tonemapModes.clone();
+        this.highSpeedOptions = highSpeedOptions == null
+                ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(highSpeedOptions));
         this.apertures = apertures == null ? new float[0] : apertures.clone();
         this.minimumFocusDistance = minimumFocusDistance;
         this.previewSizes = previewSizes == null ? new Size[0] : previewSizes.clone();
@@ -75,6 +95,21 @@ final class Camera2Capabilities {
         int[] videoStab = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES);
 
         Size[] sizes = map == null ? null : map.getOutputSizes(SurfaceTexture.class);
+        List<HighSpeedOption> highSpeedOptions = new ArrayList<>();
+        if (map != null && !lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Size[] highSpeedSizes = map.getHighSpeedVideoSizes();
+            if (highSpeedSizes != null) {
+                for (Size highSpeedSize : highSpeedSizes) {
+                    Range<Integer>[] ranges = map.getHighSpeedVideoFpsRangesFor(highSpeedSize);
+                    if (ranges == null) continue;
+                    for (Range<Integer> range : ranges) {
+                        if (range.getUpper() > 30) {
+                            highSpeedOptions.add(new HighSpeedOption(highSpeedSize, range));
+                        }
+                    }
+                }
+            }
+        }
         if (sizes != null) {
             Arrays.sort(sizes, Comparator.comparingLong(
                     s -> (long) s.getWidth() * s.getHeight()));
@@ -88,6 +123,7 @@ final class Camera2Capabilities {
                 c.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES),
                 c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES),
                 c.get(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES),
+                highSpeedOptions,
                 c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES),
                 valueOr(c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE), 0f),
                 sizes, manualSensor, manualPost,
@@ -115,15 +151,6 @@ final class Camera2Capabilities {
         List<Range<Integer>> result = new ArrayList<>();
         for (Range<Integer> r : fpsRanges) {
             if (r.getUpper() <= 60) result.add(r);
-        }
-        result.sort(Comparator.comparingInt(r -> r.getUpper()));
-        return Collections.unmodifiableList(result);
-    }
-
-    List<Range<Integer>> highSpeedFpsRanges() {
-        List<Range<Integer>> result = new ArrayList<>();
-        for (Range<Integer> r : fpsRanges) {
-            if (r.getUpper() > 30) result.add(r);
         }
         result.sort(Comparator.comparingInt(r -> r.getUpper()));
         return Collections.unmodifiableList(result);
