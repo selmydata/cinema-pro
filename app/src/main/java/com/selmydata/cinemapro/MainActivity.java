@@ -46,6 +46,7 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     private static final String TAG = "CinemaProCamera2";
     private static final int CAMERA_PERMISSION = 41;
+    private static final int RECORD_PERMISSION = 42;
     private static final String PREFS = "cinema_pro_project";
     private static final String PREF_PROJECT_NAME = "project_name";
 
@@ -71,6 +72,8 @@ public final class MainActivity extends Activity {
 
     private Camera2LensDiscovery discovery;
     private Camera2PreviewController previewController;
+    private Camera2VideoRecorder videoRecorder;
+    private ImageView recordButton;
     private Camera2LensDiscovery.LensCandidate selected;
     private Camera2Capabilities capabilities;
     private final List<Camera2LensDiscovery.LensCandidate> discovered = new ArrayList<>();
@@ -86,6 +89,7 @@ public final class MainActivity extends Activity {
     private Range<Integer> selectedFpsRange;
     private Size selectedPreviewSize;
     private boolean started;
+    private boolean recording;
     private boolean tilesReady;
 
     @Override protected void onCreate(Bundle state) {
@@ -139,14 +143,15 @@ public final class MainActivity extends Activity {
         if (clipValueView != null) clipValueView.setText("01");
 
         bindProjectTiles();
-        ImageView recordButton = recordControl.findViewById(R.id.button_video_rec);
-        recordButton.setOnClickListener(v -> showRecordingNotReady());
+        recordButton = recordControl.findViewById(R.id.button_video_rec);
+        recordButton.setOnClickListener(v -> onRecordButtonPressed());
         View menu = controlRoot.findViewById(R.id.global_menu);
         if (menu != null) menu.setOnClickListener(v -> showProjectMenu());
         View grab = controlRoot.findViewById(R.id.grab);
         if (grab != null) grab.setOnClickListener(v -> captureViewfinderStill());
 
         previewController = new Camera2PreviewController(this);
+        videoRecorder = new Camera2VideoRecorder(this);
         preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
                 startSelectedPreview();
@@ -645,6 +650,7 @@ public final class MainActivity extends Activity {
         SonySettingDialog.show(this, "IRIS", labels, 0, index -> {
             if (index == 0) {
                 selectedAperture = null;
+                previewController.clearAperture();
                 irisTile.setValue("AUTO");
             } else {
                 selectedAperture = values.get(index);
@@ -734,6 +740,7 @@ public final class MainActivity extends Activity {
                 : CaptureRequest.CONTROL_AF_MODE_AUTO;
         selectedManualFocus = null;
         selectedAperture = null;
+        previewController.clearAperture();
         manualIso = capabilities.sensitivityRange == null ? 400
                 : clamp(400, capabilities.sensitivityRange.getLower(),
                         capabilities.sensitivityRange.getUpper());
@@ -793,8 +800,50 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showRecordingNotReady() {
-        toast("Video recording is not wired to the Camera2 session yet");
+    private void onRecordButtonPressed() {
+        if (recording) {
+            videoRecorder.stop();
+            return;
+        }
+        if (selected == null || preview == null || !preview.isAvailable()) {
+            toast("Select a validated camera before recording");
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, RECORD_PERMISSION);
+            return;
+        }
+        startVideoRecording();
+    }
+
+    private void startVideoRecording() {
+        if (selected == null || videoRecorder == null) return;
+        previewController.stopPreview();
+        status.setText("PREPARING RECORDING · CAMERA ID " + selected.id);
+        videoRecorder.start(selected, preview, new Camera2VideoRecorder.Listener() {
+            @Override public void onStarted(File output) {
+                recording = true;
+                recordButton.setImageResource(R.drawable.cine_rec_stop_rec_button);
+                status.setText("RECORDING · " + output.getName());
+            }
+
+            @Override public void onStopped(File output) {
+                recording = false;
+                recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
+                status.setText("CLIP SAVED · " + output.getName());
+                startSelectedPreview();
+            }
+
+            @Override public void onError(String message) {
+                recording = false;
+                recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
+                status.setText("RECORDING ERROR");
+                Log.e(TAG, message);
+                toast(message);
+                startSelectedPreview();
+            }
+        });
     }
 
     private void startSelectedPreview() {
@@ -863,11 +912,17 @@ public final class MainActivity extends Activity {
             startDiscovery();
         } else if (requestCode == CAMERA_PERMISSION) {
             status.setText("CAMERA PERMISSION REQUIRED");
+        } else if (requestCode == RECORD_PERMISSION && results.length > 0
+                && results[0] == PackageManager.PERMISSION_GRANTED) {
+            startVideoRecording();
+        } else if (requestCode == RECORD_PERMISSION) {
+            toast("Microphone permission is required for video recording");
         }
     }
 
     @Override protected void onDestroy() {
         if (discovery != null) discovery.close();
+        if (videoRecorder != null) videoRecorder.close();
         if (previewController != null) previewController.close();
         super.onDestroy();
     }
