@@ -18,7 +18,6 @@ import android.os.HandlerThread;
 import android.util.Size;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -92,6 +91,7 @@ final class Camera2LensDiscovery implements AutoCloseable {
     }
 
     private void buildPhysicalMap() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return;
         try {
             for (String logicalId : manager.getCameraIdList()) {
                 logicalIds.add(logicalId);
@@ -115,8 +115,9 @@ final class Camera2LensDiscovery implements AutoCloseable {
         }
 
         currentId = ids.get(index++);
+        final String probingId = currentId;
         finished = false;
-        main.post(() -> { if (!closed) listener.onProbeStarted(currentId); });
+        main.post(() -> { if (!closed) listener.onProbeStarted(probingId); });
 
         try {
             physical = !logicalIds.contains(currentId) && physicalParents.containsKey(currentId);
@@ -143,6 +144,8 @@ final class Camera2LensDiscovery implements AutoCloseable {
                     image = source.acquireLatestImage();
                     if (image != null) {
                         Size delivered = new Size(image.getWidth(), image.getHeight());
+                        image.close();
+                        image = null;
                         finish("First frame delivered: " + delivered.getWidth() + "x"
                                 + delivered.getHeight(),
                                 new LensCandidate(currentId, parentId, physical, delivered));
