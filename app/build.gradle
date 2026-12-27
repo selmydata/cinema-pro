@@ -36,8 +36,8 @@ android {
     sourceSets {
         main {
             // Consume the recovered Cinema Pro resources and assets directly.
-            res.srcDirs += [rootProject.file("decompiled/resources/res")]
-            assets.srcDirs += [rootProject.file("decompiled/resources/assets")]
+            res.srcDirs += [rootProject.file("apktool-out/res")]
+            assets.srcDirs += [rootProject.file("apktool-out/assets")]
         }
     }
 
