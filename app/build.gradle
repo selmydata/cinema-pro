@@ -2,6 +2,18 @@ plugins {
     id "com.android.application"
 }
 
+def recoveredResourcesDir = layout.buildDirectory.dir("generated/recovered-res")
+
+tasks.register("prepareRecoveredResources", Sync) {
+    from(rootProject.file("decompiled/resources/res")) {
+        exclude("drawable-xxhdpi/abc_list_divider_mtrl_alpha.9.png")
+    }
+    from(rootProject.file("apktool-out/res/drawable-xxhdpi/abc_list_divider_mtrl_alpha.9.png")) {
+        into("drawable-xxhdpi")
+    }
+    into(recoveredResourcesDir)
+}
+
 android {
     namespace "com.selmydata.cinemapro"
     compileSdk 35
@@ -35,14 +47,19 @@ android {
 
     sourceSets {
         main {
-            // Consume the recovered Cinema Pro resources and assets directly.
-            res.srcDirs += [rootProject.file("apktool-out/res")]
-            assets.srcDirs += [rootProject.file("apktool-out/assets")]
+            // JADX provides Android-valid normalized names; a single broken
+            // NinePatch is overlaid with the Apktool-decoded original.
+            res.srcDirs = [recoveredResourcesDir.get().asFile]
+            assets.srcDirs += [rootProject.file("decompiled/resources/assets")]
         }
     }
 
     testOptions { unitTests.returnDefaultValues = true }
     lint { abortOnError false }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareRecoveredResources")
 }
 
 dependencies {
