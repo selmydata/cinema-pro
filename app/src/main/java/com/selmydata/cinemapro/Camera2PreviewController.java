@@ -182,23 +182,21 @@ final class Camera2PreviewController implements AutoCloseable {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
             builder.set(CaptureRequest.SENSOR_SENSITIVITY, manualIso);
             builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, manualExposureNs);
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, null);
         } else {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
-            if (exposureCompensation != null) {
-                builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
-                        exposureCompensation);
-            }
+            builder.set(CaptureRequest.SENSOR_SENSITIVITY, null);
+            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, null);
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
+                    exposureCompensation);
         }
 
-        if (targetFpsRange != null && manualIso == null) {
-            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetFpsRange);
-        }
-        if (manualFocusDiopters != null && afMode == CaptureRequest.CONTROL_AF_MODE_OFF) {
-            builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, manualFocusDiopters);
-        }
-        if (aperture != null) {
-            builder.set(CaptureRequest.LENS_APERTURE, aperture);
-        }
+        builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                manualIso == null ? targetFpsRange : null);
+        builder.set(CaptureRequest.LENS_FOCUS_DISTANCE,
+                manualFocusDiopters != null && afMode == CaptureRequest.CONTROL_AF_MODE_OFF
+                        ? manualFocusDiopters : null);
+        builder.set(CaptureRequest.LENS_APERTURE, aperture);
     }
 
     private void updateRepeatingRequest() {
