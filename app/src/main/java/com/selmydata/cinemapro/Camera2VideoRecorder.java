@@ -32,6 +32,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         void onStarted(File output);
         void onStopped(File output);
         void onError(String message);
+        default void onAudioLevel(float normalized) {}
     }
 
     private final Context appContext;
@@ -50,6 +51,22 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private File outputFile;
     private Listener listener;
     private int generation;
+    private final Runnable audioLevelPoll = new Runnable() {
+        @Override public void run() {
+            if (!recording || closed || recorder == null) return;
+            try {
+                int amplitude = Math.max(0, recorder.getMaxAmplitude());
+                float normalized = amplitude <= 0 ? 0f
+                        : Math.min(1f, (float) (Math.log10(amplitude + 1d) / 4.52d));
+                Listener target = listener;
+                if (target != null) main.post(() -> {
+                    if (recording && !closed) target.onAudioLevel(normalized);
+                });
+            } catch (RuntimeException ignored) {
+            }
+            if (recording && !closed) worker.postDelayed(this, 90L);
+        }
+    };
 
     Camera2VideoRecorder(Context context) {
         appContext = context.getApplicationContext();
@@ -170,6 +187,8 @@ final class Camera2VideoRecorder implements AutoCloseable {
                     configured.setRepeatingRequest(builder.build(), null, worker);
                     recorder.start();
                     recording = true;
+                    worker.removeCallbacks(audioLevelPoll);
+                    worker.post(audioLevelPoll);
                     postStarted(outputFile);
                 } catch (Exception e) {
                     fail("Could not start video stream: " + e.getMessage());
@@ -204,6 +223,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     void stop() {
         if (!recording && session == null) return;
         worker.post(() -> {
+            worker.removeCallbacks(audioLevelPoll);
             File finishedFile = outputFile;
             boolean saved = false;
             try {
@@ -241,6 +261,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     private void fail(String message) {
         recording = false;
+        worker.removeCallbacks(audioLevelPoll);
         cleanup(false);
         postError(message);
     }
@@ -290,6 +311,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         closed = true;
         generation++;
         worker.post(() -> {
+            worker.removeCallbacks(audioLevelPoll);
             if (recording && recorder != null) {
                 try { recorder.stop(); } catch (Exception ignored) {}
             }
