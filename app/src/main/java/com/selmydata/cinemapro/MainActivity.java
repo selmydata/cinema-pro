@@ -33,6 +33,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.sonymobile.cinemapro.view.widget.SettingsButton;
+import com.sonymobile.cinemapro.view.widget.TouchAutoFocusView;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -59,6 +60,7 @@ public final class MainActivity extends Activity {
     private LinearLayout lensBar;
     private View lensOverlay;
     private View controlRoot;
+    private ViewFinderOverlayViews finderOverlayViews;
     private SettingsButton lensTile;
     private SettingsButton lookTile;
     private SettingsButton captureFpsTile;
@@ -127,6 +129,28 @@ public final class MainActivity extends Activity {
                 Gravity.TOP | Gravity.START, dp(8), dp(8));
         selectedText = addOverlayText(viewFinderOverlay, "LENS —",
                 Gravity.BOTTOM | Gravity.START, dp(8), dp(8));
+        TouchAutoFocusView touchFocus = viewFinder.findViewById(R.id.touch_auto_focus_view);
+        if (touchFocus != null) {
+            touchFocus.setCallback(rect -> {
+                if (rect == null) {
+                    previewController.clearFocus();
+                } else {
+                    previewController.focusAt(rect.exactCenterX(), rect.exactCenterY(),
+                            touchFocus.getWidth(), touchFocus.getHeight());
+                }
+            });
+            preview.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                               oldLeft, oldTop, oldRight, oldBottom) ->
+                    touchFocus.setPreviewSize(right - left, bottom - top));
+        }
+        finderOverlayViews = new ViewFinderOverlayViews(
+                viewFinder.findViewById(R.id.frame_line_view),
+                viewFinder.findViewById(R.id.grid_line_view),
+                viewFinder.findViewById(R.id.histogram_view));
+        View displayButton = controlRoot.findViewById(R.id.disp);
+        if (displayButton != null) {
+            displayButton.setOnClickListener(v -> toggleCompositionGrid());
+        }
 
         lensOverlay = createLensOverlay();
         FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
@@ -819,9 +843,9 @@ public final class MainActivity extends Activity {
 
     private void startVideoRecording() {
         if (selected == null || videoRecorder == null) return;
-        previewController.stopPreview();
         status.setText("PREPARING RECORDING · CAMERA ID " + selected.id);
-        videoRecorder.start(selected, preview, new Camera2VideoRecorder.Listener() {
+        previewController.stopPreview(() -> videoRecorder.start(selected, preview,
+                new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recording = true;
                 recordButton.setImageResource(R.drawable.cine_rec_stop_rec_button);
@@ -843,7 +867,28 @@ public final class MainActivity extends Activity {
                 toast(message);
                 startSelectedPreview();
             }
-        });
+        }));
+    }
+
+    private void toggleCompositionGrid() {
+        if (finderOverlayViews == null || finderOverlayViews.grid == null) return;
+        boolean show = finderOverlayViews.grid.getVisibility() != View.VISIBLE;
+        finderOverlayViews.grid.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        if (finderOverlayViews.frame != null) {
+            finderOverlayViews.frame.setVisibility(View.VISIBLE);
+        }
+        toast(show ? "GRID ON" : "GRID OFF");
+    }
+
+    private static final class ViewFinderOverlayViews {
+        final View frame;
+        final View grid;
+        final View histogram;
+        ViewFinderOverlayViews(View frame, View grid, View histogram) {
+            this.frame = frame;
+            this.grid = grid;
+            this.histogram = histogram;
+        }
     }
 
     private void startSelectedPreview() {
