@@ -246,6 +246,16 @@ final class Camera2PreviewController implements AutoCloseable {
         updateRepeatingRequest();
     }
 
+    void clearAperture() {
+        aperture = null;
+        updateRepeatingRequest();
+    }
+
+    void stopPreview() {
+        generation++;
+        worker.post(this::releaseCamera);
+    }
+
     void setTargetFpsRange(Range<Integer> range) {
         targetFpsRange = range;
         updateRepeatingRequest();
