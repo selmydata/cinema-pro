@@ -55,6 +55,7 @@ final class Camera2PreviewController implements AutoCloseable {
     private volatile Size requestedPreviewSize;
 
     private volatile int awbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+    private volatile int tonemapMode = CaptureRequest.TONEMAP_MODE_FAST;
     private volatile int afMode = CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
     private volatile Integer exposureCompensation = 0;
     private volatile Integer manualIso;
@@ -177,6 +178,7 @@ final class Camera2PreviewController implements AutoCloseable {
         builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
         builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
         builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
+        builder.set(CaptureRequest.TONEMAP_MODE, tonemapMode);
 
         if (manualIso != null && manualExposureNs != null) {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
@@ -214,6 +216,11 @@ final class Camera2PreviewController implements AutoCloseable {
 
     void setWhiteBalanceMode(int mode) {
         awbMode = mode;
+        updateRepeatingRequest();
+    }
+
+    void setTonemapMode(int mode) {
+        tonemapMode = mode;
         updateRepeatingRequest();
     }
 
