@@ -49,6 +49,8 @@ final class Camera2Capabilities {
     final boolean manualPostProcessing;
     final boolean opticalStabilization;
     final boolean videoStabilization;
+    final float minZoomRatio;
+    final float maxZoomRatio;
 
     private Camera2Capabilities(String cameraId,
             Range<Integer> sensitivityRange,
@@ -59,7 +61,8 @@ final class Camera2Capabilities {
             List<HighSpeedOption> highSpeedOptions, float[] apertures,
             float minimumFocusDistance, Size[] previewSizes,
             boolean manualSensor, boolean manualPostProcessing,
-            boolean opticalStabilization, boolean videoStabilization) {
+            boolean opticalStabilization, boolean videoStabilization,
+            float minZoomRatio, float maxZoomRatio) {
         this.cameraId = cameraId;
         this.sensitivityRange = sensitivityRange;
         this.exposureTimeRange = exposureTimeRange;
@@ -77,6 +80,8 @@ final class Camera2Capabilities {
         this.manualPostProcessing = manualPostProcessing;
         this.opticalStabilization = opticalStabilization;
         this.videoStabilization = videoStabilization;
+        this.minZoomRatio = minZoomRatio;
+        this.maxZoomRatio = Math.max(minZoomRatio, maxZoomRatio);
     }
 
     static Camera2Capabilities inspect(Context context,
@@ -115,6 +120,16 @@ final class Camera2Capabilities {
                     s -> (long) s.getWidth() * s.getHeight()));
         }
 
+        float minZoomRatio = 1f;
+        float maxZoomRatio = valueOr(c.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM), 1f);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Range<Float> ratioRange = c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+            if (ratioRange != null) {
+                minZoomRatio = ratioRange.getLower();
+                maxZoomRatio = ratioRange.getUpper();
+            }
+        }
+
         return new Camera2Capabilities(lens.id,
                 c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),
                 c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),
@@ -128,7 +143,8 @@ final class Camera2Capabilities {
                 valueOr(c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE), 0f),
                 sizes, manualSensor, manualPost,
                 contains(stabilization, CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON),
-                contains(videoStab, CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON));
+                contains(videoStab, CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON),
+                minZoomRatio, maxZoomRatio);
     }
 
     boolean supportsAwbMode(int mode) { return contains(awbModes, mode); }
