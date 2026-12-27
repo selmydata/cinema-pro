@@ -32,7 +32,11 @@ tasks.register("prepareRecoveredResources", Sync) {
                 "fontProviderFetchStrategy", "fontStyle", "showDividers",
                 "alphabeticModifiers", "thumbTintMode", "buttonGravity",
                 "backgroundTintMode", "displayOptions", "fontProviderFetchTimeout",
-                "numericModifiers", "trackTintMode", "showAsAction", "iconTintMode"
+                "numericModifiers", "trackTintMode", "showAsAction", "iconTintMode",
+                "layout_scrollFlags", "fabAlignmentMode", "behavior_peekHeight",
+                "collapsedTitleGravity", "layout_collapseMode", "layout_anchorGravity",
+                "fabSize", "iconGravity", "dividerColor", "labelVisibilityMode",
+                "tabIndicatorGravity", "boxBackgroundMode"
             ]
             def xml = attrsFile.getText("UTF-8")
             dependencyOwnedAttrs.each { attrName ->
