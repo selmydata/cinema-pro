@@ -2,7 +2,7 @@ name: Android Debug CI
 
 on:
   push:
-    branches: [main, "bootstrap/**", "feature/**"]
+    branches: [main, "bootstrap/**", "feature/**", "backend/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
