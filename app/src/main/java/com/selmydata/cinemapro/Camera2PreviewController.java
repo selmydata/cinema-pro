@@ -13,6 +13,7 @@ import android.hardware.camera2.params.SessionConfiguration;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.util.Range;
 import android.util.Size;
 import android.view.Surface;
 import android.view.TextureView;
@@ -20,6 +21,11 @@ import android.view.TextureView;
 import java.util.Collections;
 import java.util.concurrent.Executor;
 
+/**
+ * Owns the live Camera2 preview and applies only request keys selected from the
+ * active camera's advertised capabilities. All camera/session calls stay on
+ * its dedicated handler thread.
+ */
 final class Camera2PreviewController implements AutoCloseable {
     interface Listener {
         void onStarted();
@@ -30,11 +36,27 @@ final class Camera2PreviewController implements AutoCloseable {
     private final Handler main = new Handler(android.os.Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("CinemaPro-Camera2Preview");
     private final Handler worker;
+
     private CameraDevice device;
     private CameraCaptureSession session;
+    private CaptureRequest.Builder previewRequest;
     private Surface surface;
     private int generation;
     private boolean closed;
+
+    private volatile Camera2LensDiscovery.LensCandidate activeLens;
+    private volatile TextureView activeView;
+    private volatile Listener activeListener;
+    private volatile Size requestedPreviewSize;
+
+    private volatile int awbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+    private volatile int afMode = CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
+    private volatile Integer exposureCompensation = 0;
+    private volatile Integer manualIso;
+    private volatile Long manualExposureNs;
+    private volatile Float manualFocusDiopters;
+    private volatile Float aperture;
+    private volatile Range<Integer> targetFpsRange;
 
     Camera2PreviewController(Context context) {
         manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
@@ -43,34 +65,49 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     void start(Camera2LensDiscovery.LensCandidate lens, TextureView view, Listener listener) {
-        int request = ++generation;
+        activeLens = lens;
+        activeView = view;
+        activeListener = listener;
+        final int request = ++generation;
         worker.post(() -> {
             releaseCamera();
             if (closed || request != generation) return;
             SurfaceTexture texture = view.getSurfaceTexture();
-            if (texture == null) { error(listener, "Preview surface is not ready"); return; }
+            if (texture == null) {
+                error(listener, "Preview surface is not ready");
+                return;
+            }
 
             try {
                 CameraCharacteristics c = manager.getCameraCharacteristics(lens.parentId);
                 android.hardware.camera2.params.StreamConfigurationMap map =
                         c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
-                Size size = chooseSize(map == null ? null : map.getOutputSizes(SurfaceTexture.class));
-                if (size == null) { error(listener, "No SurfaceTexture output supported"); return; }
+                Size size = chooseSize(map == null
+                        ? null : map.getOutputSizes(SurfaceTexture.class), requestedPreviewSize);
+                if (size == null) {
+                    error(listener, "No compatible SurfaceTexture output size");
+                    return;
+                }
                 texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
                 surface = new Surface(texture);
 
                 manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
                     @Override public void onOpened(CameraDevice opened) {
-                        if (closed || request != generation) { opened.close(); return; }
+                        if (closed || request != generation) {
+                            opened.close();
+                            return;
+                        }
                         device = opened;
                         configure(opened, lens, listener, request);
                     }
                     @Override public void onDisconnected(CameraDevice camera) {
                         camera.close();
+                        if (device == camera) device = null;
                         error(listener, "Camera disconnected");
                     }
                     @Override public void onError(CameraDevice camera, int code) {
                         camera.close();
+                        if (device == camera) device = null;
                         error(listener, "Camera open error " + code);
                     }
                 }, worker);
@@ -85,21 +122,24 @@ final class Camera2PreviewController implements AutoCloseable {
                            Listener listener, int request) {
         CameraCaptureSession.StateCallback callback = new CameraCaptureSession.StateCallback() {
             @Override public void onConfigured(CameraCaptureSession configured) {
-                if (closed || request != generation) { configured.close(); return; }
+                if (closed || request != generation) {
+                    configured.close();
+                    return;
+                }
                 session = configured;
                 try {
-                    CaptureRequest.Builder builder =
-                            camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
-                    builder.addTarget(surface);
-                    builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
-                    builder.set(CaptureRequest.CONTROL_AF_MODE,
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
-                    configured.setRepeatingRequest(builder.build(), null, worker);
-                    main.post(() -> { if (!closed && request == generation) listener.onStarted(); });
+                    previewRequest = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                    previewRequest.addTarget(surface);
+                    applyRequestValues(previewRequest);
+                    configured.setRepeatingRequest(previewRequest.build(), null, worker);
+                    main.post(() -> {
+                        if (!closed && request == generation) listener.onStarted();
+                    });
                 } catch (CameraAccessException | IllegalStateException e) {
                     error(listener, "Preview request failed: " + e.getMessage());
                 }
             }
+
             @Override public void onConfigureFailed(CameraCaptureSession failed) {
                 failed.close();
                 error(listener, "Preview session configuration failed");
@@ -122,30 +162,146 @@ final class Camera2PreviewController implements AutoCloseable {
         }
     }
 
-    private static Size chooseSize(Size[] sizes) {
-        if (sizes == null) return null;
+    private void applyRequestValues(CaptureRequest.Builder builder) {
+        builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+        builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
+        builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
+
+        if (manualIso != null && manualExposureNs != null) {
+            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+            builder.set(CaptureRequest.SENSOR_SENSITIVITY, manualIso);
+            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, manualExposureNs);
+        } else {
+            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+            if (exposureCompensation != null) {
+                builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
+                        exposureCompensation);
+            }
+        }
+
+        if (targetFpsRange != null && manualIso == null) {
+            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetFpsRange);
+        }
+        if (manualFocusDiopters != null && afMode == CaptureRequest.CONTROL_AF_MODE_OFF) {
+            builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, manualFocusDiopters);
+        }
+        if (aperture != null) {
+            builder.set(CaptureRequest.LENS_APERTURE, aperture);
+        }
+    }
+
+    private void updateRepeatingRequest() {
+        worker.post(() -> {
+            if (closed || session == null || previewRequest == null) return;
+            try {
+                applyRequestValues(previewRequest);
+                session.setRepeatingRequest(previewRequest.build(), null, worker);
+            } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+                Listener listener = activeListener;
+                if (listener != null) error(listener, "Camera2 rejected setting: " + e.getMessage());
+            }
+        });
+    }
+
+    void setWhiteBalanceMode(int mode) {
+        awbMode = mode;
+        updateRepeatingRequest();
+    }
+
+    void setExposureCompensation(int index) {
+        manualIso = null;
+        manualExposureNs = null;
+        exposureCompensation = index;
+        updateRepeatingRequest();
+    }
+
+    void setManualExposure(int iso, long exposureTimeNs) {
+        manualIso = iso;
+        manualExposureNs = exposureTimeNs;
+        exposureCompensation = null;
+        updateRepeatingRequest();
+    }
+
+    void setAutoExposure() {
+        manualIso = null;
+        manualExposureNs = null;
+        exposureCompensation = 0;
+        updateRepeatingRequest();
+    }
+
+    void setAutoFocusMode(int mode) {
+        afMode = mode;
+        manualFocusDiopters = null;
+        updateRepeatingRequest();
+    }
+
+    void setManualFocus(float diopters) {
+        afMode = CaptureRequest.CONTROL_AF_MODE_OFF;
+        manualFocusDiopters = Math.max(0f, diopters);
+        updateRepeatingRequest();
+    }
+
+    void setAperture(float fNumber) {
+        aperture = fNumber;
+        updateRepeatingRequest();
+    }
+
+    void setTargetFpsRange(Range<Integer> range) {
+        targetFpsRange = range;
+        updateRepeatingRequest();
+    }
+
+    void setPreviewSize(Size size) {
+        requestedPreviewSize = size;
+        Camera2LensDiscovery.LensCandidate lens = activeLens;
+        TextureView view = activeView;
+        Listener listener = activeListener;
+        if (lens != null && view != null && listener != null && view.isAvailable()) {
+            start(lens, view, listener);
+        }
+    }
+
+    private static Size chooseSize(Size[] sizes, Size requested) {
+        if (sizes == null || sizes.length == 0) return null;
+        if (requested != null) {
+            for (Size size : sizes) {
+                if (size.equals(requested)) return size;
+            }
+        }
         Size best = null;
         long bestScore = Long.MAX_VALUE;
         for (Size size : sizes) {
             if (size.getWidth() < 320 || size.getHeight() < 240) continue;
-            long score = Math.abs((long) size.getWidth() * size.getHeight() - 1280L * 720L);
-            if (score < bestScore) { best = size; bestScore = score; }
+            long score = Math.abs((long) size.getWidth() * size.getHeight() - 1920L * 1080L);
+            if (score < bestScore) {
+                best = size;
+                bestScore = score;
+            }
         }
         return best;
     }
 
     private void error(Listener listener, String message) {
-        main.post(() -> { if (!closed) listener.onError(message); });
+        main.post(() -> {
+            if (!closed && listener != null) listener.onError(message);
+        });
     }
 
     private void releaseCamera() {
+        previewRequest = null;
         if (session != null) {
             try { session.stopRepeating(); } catch (Exception ignored) {}
             session.close();
             session = null;
         }
-        if (device != null) { device.close(); device = null; }
-        if (surface != null) { surface.release(); surface = null; }
+        if (device != null) {
+            device.close();
+            device = null;
+        }
+        if (surface != null) {
+            surface.release();
+            surface = null;
+        }
     }
 
     @Override public void close() {
