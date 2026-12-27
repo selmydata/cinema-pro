@@ -3,7 +3,9 @@ package com.selmydata.cinemapro;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.ContentValues;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -12,6 +14,9 @@ import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CaptureRequest;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -33,6 +38,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.sonymobile.cinemapro.view.widget.SettingsButton;
+import com.sonymobile.cinemapro.view.widget.AudioLevelWidget;
+import com.sonymobile.cinemapro.view.widget.BatteryTextView;
+import com.sonymobile.cinemapro.view.widget.ClipBillboardView;
+import com.sonymobile.cinemapro.view.widget.HistogramView;
+import com.sonymobile.cinemapro.view.widget.MemoryView;
 import com.sonymobile.cinemapro.view.widget.TouchAutoFocusView;
 
 import java.io.File;
@@ -76,6 +86,35 @@ public final class MainActivity extends Activity {
     private Camera2PreviewController previewController;
     private Camera2VideoRecorder videoRecorder;
     private ImageView recordButton;
+    private AudioLevelWidget audioLevelWidget;
+    private BatteryTextView batteryTextView;
+    private MemoryView memoryView;
+    private ClipBillboardView clipBillboardView;
+    private TextView recordTimeText;
+    private TextView hdrValueText;
+    private TextView formatValueText;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private long recordingStartElapsed;
+    private boolean batteryReceiverRegistered;
+    private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            if (batteryTextView != null) batteryTextView.updateFromStickyIntent(intent);
+        }
+    };
+    private final Runnable timecodeRunnable = new Runnable() {
+        @Override public void run() {
+            if (!recording || recordTimeText == null) return;
+            long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - recordingStartElapsed);
+            long totalFrames = elapsed * 30L / 1000L;
+            long hours = totalFrames / (30L * 3600L);
+            long minutes = (totalFrames / (30L * 60L)) % 60L;
+            long seconds = (totalFrames / 30L) % 60L;
+            long frames = totalFrames % 30L;
+            recordTimeText.setText(String.format(Locale.US, "%02d:%02d:%02d:%02d",
+                    hours, minutes, seconds, frames));
+            uiHandler.postDelayed(this, 33L);
+        }
+    };
     private Camera2LensDiscovery.LensCandidate selected;
     private Camera2Capabilities capabilities;
     private final List<Camera2LensDiscovery.LensCandidate> discovered = new ArrayList<>();
@@ -147,6 +186,9 @@ public final class MainActivity extends Activity {
                 viewFinder.findViewById(R.id.frame_line_view),
                 viewFinder.findViewById(R.id.grid_line_view),
                 viewFinder.findViewById(R.id.histogram_view));
+        if (finderOverlayViews.histogram instanceof HistogramView) {
+            ((HistogramView) finderOverlayViews.histogram).setPreviewSource(preview);
+        }
         View displayButton = controlRoot.findViewById(R.id.disp);
         if (displayButton != null) {
             displayButton.setOnClickListener(v -> toggleCompositionGrid());
@@ -160,6 +202,20 @@ public final class MainActivity extends Activity {
 
         projectNameView = controlRoot.findViewById(R.id.project_name);
         clipValueView = controlRoot.findViewById(R.id.clip_value);
+        audioLevelWidget = controlRoot.findViewById(R.id.audio_level_widget);
+        batteryTextView = controlRoot.findViewById(R.id.batt_value);
+        memoryView = controlRoot.findViewById(R.id.memory_value);
+        clipBillboardView = controlRoot.findViewById(R.id.view_clip_billboard);
+        recordTimeText = controlRoot.findViewById(R.id.state_record_time);
+        hdrValueText = controlRoot.findViewById(R.id.hdr_value);
+        formatValueText = controlRoot.findViewById(R.id.format_value);
+        if (batteryTextView != null) {
+            batteryTextView.updateFromStickyIntent(registerReceiver(null,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+        }
+        if (memoryView != null) memoryView.updateAvailableSpace();
+        if (clipBillboardView != null) clipBillboardView.refreshClips();
+        if (hdrValueText != null) hdrValueText.setText("SDR");
         if (projectNameView != null) {
             projectNameView.setText(getProjectName());
             projectNameView.setOnClickListener(v -> editProjectName());
@@ -321,6 +377,10 @@ public final class MainActivity extends Activity {
             resetPerLensSettings();
             populateSettingTiles(capabilities);
             updateProjectTileValues();
+            if (formatValueText != null) {
+                formatValueText.setText(selectedPreviewSize == null
+                        ? "—" : formatResolution(selectedPreviewSize));
+            }
             status.setText("CAMERA ID " + lens.id + " · FIRST FRAME VALIDATED");
             startSelectedPreview();
         } catch (Exception e) {
@@ -724,12 +784,29 @@ public final class MainActivity extends Activity {
     }
 
     private void showProjectMenu() {
-        List<String> options = Arrays.asList("PROJECT NAME", "RE-SCAN CAMERAS", "RESET CAMERA SETTINGS");
+        List<String> options = Arrays.asList("PROJECT NAME", "RE-SCAN CAMERAS",
+                "RESET CAMERA SETTINGS", "TOGGLE HISTOGRAM", "TOGGLE FRAME GUIDE");
         SonySettingDialog.show(this, "PROJECT", options, 0, index -> {
             if (index == 0) editProjectName();
             else if (index == 1) restartDiscovery();
-            else resetCurrentCameraSettings();
+            else if (index == 2) resetCurrentCameraSettings();
+            else if (index == 3) toggleHistogram();
+            else toggleFrameGuide();
         });
+    }
+
+    private void toggleHistogram() {
+        if (finderOverlayViews == null || finderOverlayViews.histogram == null) return;
+        finderOverlayViews.histogram.setVisibility(
+                finderOverlayViews.histogram.getVisibility() == View.VISIBLE
+                        ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void toggleFrameGuide() {
+        if (finderOverlayViews == null || finderOverlayViews.frame == null) return;
+        finderOverlayViews.frame.setVisibility(
+                finderOverlayViews.frame.getVisibility() == View.VISIBLE
+                        ? View.INVISIBLE : View.VISIBLE);
     }
 
     private void editProjectName() {
@@ -848,19 +925,36 @@ public final class MainActivity extends Activity {
                 new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recording = true;
+                recordingStartElapsed = SystemClock.elapsedRealtime();
+                if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
+                if (recordTimeText != null) {
+                    recordTimeText.setText("00:00:00:00");
+                    uiHandler.removeCallbacks(timecodeRunnable);
+                    uiHandler.post(timecodeRunnable);
+                }
                 recordButton.setImageResource(R.drawable.cine_rec_stop_rec_button);
                 status.setText("RECORDING · " + output.getName());
             }
 
             @Override public void onStopped(File output) {
                 recording = false;
+                uiHandler.removeCallbacks(timecodeRunnable);
+                if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
                 recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
                 status.setText("CLIP SAVED · " + output.getName());
+                if (clipBillboardView != null) clipBillboardView.refreshClips();
+                if (memoryView != null) memoryView.updateAvailableSpace();
+                if (clipValueView != null) clipValueView.setText("02");
                 startSelectedPreview();
             }
 
+            @Override public void onAudioLevel(float normalized) {
+                if (audioLevelWidget != null) audioLevelWidget.setAudioLevel(normalized);
+            }
             @Override public void onError(String message) {
                 recording = false;
+                uiHandler.removeCallbacks(timecodeRunnable);
+                if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
                 recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
                 status.setText("RECORDING ERROR");
                 Log.e(TAG, message);
@@ -963,6 +1057,25 @@ public final class MainActivity extends Activity {
         } else if (requestCode == RECORD_PERMISSION) {
             toast("Microphone permission is required for video recording");
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (!batteryReceiverRegistered) {
+            androidx.core.content.ContextCompat.registerReceiver(this, batteryReceiver,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED);
+            batteryReceiverRegistered = true;
+        }
+    }
+
+    @Override protected void onPause() {
+        uiHandler.removeCallbacks(timecodeRunnable);
+        if (batteryReceiverRegistered) {
+            try { unregisterReceiver(batteryReceiver); } catch (IllegalArgumentException ignored) {}
+            batteryReceiverRegistered = false;
+        }
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
