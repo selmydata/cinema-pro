@@ -44,7 +44,6 @@ public final class MainActivity extends Activity {
     private TextureView preview;
     private TextView status;
     private TextView selectedText;
-    private TextView probeSummary;
     private TextView overlayStatus;
     private LinearLayout lensBar;
     private View lensOverlay;
@@ -82,7 +81,6 @@ public final class MainActivity extends Activity {
 
         FrameLayout surfaceContainer = viewFinder.findViewById(R.id.surface_container);
         preview = new TextureView(this);
-        preview.setId(R.id.camera_preview);
         surfaceContainer.addView(preview, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -152,16 +150,6 @@ public final class MainActivity extends Activity {
         if (projectName != null) projectName.setText("Cinema Pro");
         TextView clipValue = control.findViewById(R.id.clip_value);
         if (clipValue != null) clipValue.setText("01");
-
-        probeSummary = new TextView(this);
-        probeSummary.setTextColor(0xFFCCCCCC);
-        probeSummary.setTextSize(9f);
-        probeSummary.setText("CAMERA SCAN");
-        View bottomInfo = control.findViewById(R.id.bottom);
-        if (bottomInfo instanceof HorizontalScrollView) {
-            // Keep Sony's original information strip untouched; probe state
-            // remains in the viewfinder status label.
-        }
 
         previewController = new Camera2PreviewController(this);
         preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
