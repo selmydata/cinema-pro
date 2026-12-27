@@ -37,10 +37,9 @@ tasks.register("prepareRecoveredResources", Sync) {
             ]
             dependencyOwnedAttrs.each { attrName ->
                 def escaped = java.util.regex.Pattern.quote(attrName)
-                def pattern = "(?s)\\s*<attr\\s+name=\\""
-                        + escaped + "\\"[^>]*>.*?</attr>|"
-                        + "\\s*<attr\\s+name=\\""
-                        + escaped + "\\"[^>]*/>"
+                def pattern = '(?s)\\s*<attr\\s+name="' + escaped
+                        + '"[^>]*>.*?</attr>|\\s*<attr\\s+name="'
+                        + escaped + '"[^>]*/>'
                 xml = xml.replaceAll(pattern, "")
             }
             attrsFile.setText(xml, "UTF-8")
