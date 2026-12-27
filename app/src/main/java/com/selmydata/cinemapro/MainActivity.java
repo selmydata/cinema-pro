@@ -371,6 +371,10 @@ public final class MainActivity extends Activity {
     }
 
     private void selectLens(Camera2LensDiscovery.LensCandidate lens) {
+        if (recording) {
+            toast("Stop recording before switching cameras");
+            return;
+        }
         selected = lens;
         selectedText.setText("ID " + lens.id + " · " + lens.width + "×" + lens.height
                 + " · " + lens.routeLabel());
@@ -406,7 +410,6 @@ public final class MainActivity extends Activity {
         boolean usable = max > min + 0.01f;
         zoom.setVisibility(usable ? View.VISIBLE : View.GONE);
         zoom.setOnZoomChangedListener(ratio -> previewController.setZoomRatio(ratio));
-        previewController.setZoomRatio(1f);
     }
 
     private void resetPerLensSettings() {
@@ -427,6 +430,10 @@ public final class MainActivity extends Activity {
         selectedFpsRange = chooseDefaultFpsRange(capabilities);
         selectedHighSpeedOption = null;
         selectedPreviewSize = chooseDefaultPreviewSize(capabilities);
+        if (previewController != null) {
+            previewController.resetForLens(selectedAwbMode, selectedAfMode,
+                    selectedFpsRange, selectedPreviewSize);
+        }
     }
 
     private void populateSettingTiles(Camera2Capabilities caps) {
