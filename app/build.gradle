@@ -5,16 +5,20 @@ plugins {
 def recoveredResourcesDir = layout.buildDirectory.dir("generated/recovered-res")
 
 tasks.register("prepareRecoveredResources", Sync) {
-    from(rootProject.file("decompiled/resources/res")) {
-        // JADX's NinePatch chunks, plural tables and typed arrays fail AAPT2.
-        exclude("**/*.9.png")
-        exclude("**/plurals.xml")
-        exclude("**/arrays.xml")
-    }
+    // Apktool produces Android-compatible values XML and NinePatch chunks.
+    // Its six split animated-vector filenames contain '$', so retain JADX's
+    // normalized equivalents and the parent vectors which reference them.
     from(rootProject.file("apktool-out/res")) {
-        include("**/*.9.png")
-        include("**/plurals.xml")
-        include("**/arrays.xml")
+        exclude('drawable/$avd_hide_password__*.xml')
+        exclude('drawable/$avd_show_password__*.xml')
+        exclude("drawable/avd_hide_password.xml")
+        exclude("drawable/avd_show_password.xml")
+    }
+    from(rootProject.file("decompiled/resources/res")) {
+        include("drawable/avd_hide_password.xml")
+        include("drawable/avd_show_password.xml")
+        include("drawable/_avd_hide_password__*_res_*.xml")
+        include("drawable/_avd_show_password__*_res_*.xml")
     }
     into(recoveredResourcesDir)
 }
@@ -52,8 +56,8 @@ android {
 
     sourceSets {
         main {
-            // JADX provides Android-valid normalized names; a single broken
-            // NinePatch is overlaid with the Apktool-decoded original.
+            // Reuse the original Apktool resource set, normalized only where
+            // Apktool emits illegal '$' filenames. Keep app-owned resources.
             res.srcDirs += [recoveredResourcesDir.get().asFile]
             assets.srcDirs += [rootProject.file("decompiled/resources/assets")]
         }
