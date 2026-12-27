@@ -36,7 +36,8 @@ tasks.register("prepareRecoveredResources", Sync) {
                 "layout_scrollFlags", "fabAlignmentMode", "behavior_peekHeight",
                 "collapsedTitleGravity", "layout_collapseMode", "layout_anchorGravity",
                 "fabSize", "iconGravity", "dividerColor", "labelVisibilityMode",
-                "tabIndicatorGravity", "boxBackgroundMode"
+                "tabIndicatorGravity", "boxBackgroundMode", "expandedTitleGravity",
+                "layout_insetEdge", "tabMode", "passwordToggleTintMode"
             ]
             def xml = attrsFile.getText("UTF-8")
             dependencyOwnedAttrs.each { attrName ->
