@@ -1,0 +1,76 @@
+plugins {
+    id "com.android.application"
+}
+
+def recoveredResourcesDir = layout.buildDirectory.dir("generated/recovered-res")
+
+tasks.register("prepareRecoveredResources", Sync) {
+    // Apktool produces Android-compatible values XML and NinePatch chunks.
+    // Its six split animated-vector filenames contain '$', so retain JADX's
+    // normalized equivalents and the parent vectors which reference them.
+    from(rootProject.file("apktool-out/res")) {
+        exclude('drawable/$avd_hide_password__*.xml')
+        exclude('drawable/$avd_show_password__*.xml')
+        exclude("drawable/avd_hide_password.xml")
+        exclude("drawable/avd_show_password.xml")
+    }
+    from(rootProject.file("decompiled/resources/res")) {
+        include("drawable/avd_hide_password.xml")
+        include("drawable/avd_show_password.xml")
+        include("drawable/_avd_hide_password__*_res_*.xml")
+        include("drawable/_avd_show_password__*_res_*.xml")
+    }
+    into(recoveredResourcesDir)
+}
+
+android {
+    namespace "com.selmydata.cinemapro"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.selmydata.cinemapro"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    signingConfigs {
+        stableDebug {
+            storeFile rootProject.file("ci/debug.keystore")
+            storePassword "cinema-pro-debug"
+            keyAlias "cinema-pro-debug"
+            keyPassword "cinema-pro-debug"
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            signingConfig signingConfigs.stableDebug
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    sourceSets {
+        main {
+            // Reuse the original Apktool resource set, normalized only where
+            // Apktool emits illegal '$' filenames. Keep app-owned resources.
+            res.srcDirs += [recoveredResourcesDir.get().asFile]
+            assets.srcDirs += [rootProject.file("decompiled/resources/assets")]
+        }
+    }
+
+    testOptions { unitTests.returnDefaultValues = true }
+    lint { abortOnError false }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareRecoveredResources")
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}
