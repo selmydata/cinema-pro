@@ -6,13 +6,15 @@ def recoveredResourcesDir = layout.buildDirectory.dir("generated/recovered-res")
 
 tasks.register("prepareRecoveredResources", Sync) {
     from(rootProject.file("decompiled/resources/res")) {
-        // JADX's NinePatch chunks and plural tables fail AAPT2 validation.
+        // JADX's NinePatch chunks, plural tables and typed arrays fail AAPT2.
         exclude("**/*.9.png")
         exclude("**/plurals.xml")
+        exclude("**/arrays.xml")
     }
     from(rootProject.file("apktool-out/res")) {
         include("**/*.9.png")
         include("**/plurals.xml")
+        include("**/arrays.xml")
     }
     into(recoveredResourcesDir)
 }
