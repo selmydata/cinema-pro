@@ -178,12 +178,13 @@ final class Camera2VideoRecorder implements AutoCloseable {
         value.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         value.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         value.setOutputFile(file.getAbsolutePath());
+        int frameRate = Math.max(1,
+                requestedFpsRange == null ? 30 : requestedFpsRange.getUpper());
         long suggestedBitrate = (long) size.getWidth() * size.getHeight()
-                * Math.max(30, requestedFpsRange == null ? 30 : requestedFpsRange.getUpper()) * 2L;
+                * frameRate * 2L;
         value.setVideoEncodingBitRate((int) Math.min(100_000_000L,
-                Math.max(8_000_000L, suggestedBitrate)));
-        value.setVideoFrameRate(Math.max(30,
-                requestedFpsRange == null ? 30 : requestedFpsRange.getUpper()));
+                Math.max(4_000_000L, suggestedBitrate)));
+        value.setVideoFrameRate(frameRate);
         value.setVideoSize(size.getWidth(), size.getHeight());
         value.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
         value.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
