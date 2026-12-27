@@ -44,6 +44,7 @@ import com.sonymobile.cinemapro.view.widget.ClipBillboardView;
 import com.sonymobile.cinemapro.view.widget.HistogramView;
 import com.sonymobile.cinemapro.view.widget.MemoryView;
 import com.sonymobile.cinemapro.view.widget.TouchAutoFocusView;
+import com.sonymobile.cinemapro.view.widget.ZoomView;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -186,7 +187,8 @@ public final class MainActivity extends Activity {
         finderOverlayViews = new ViewFinderOverlayViews(
                 viewFinder.findViewById(R.id.frame_line_view),
                 viewFinder.findViewById(R.id.grid_line_view),
-                viewFinder.findViewById(R.id.histogram_view));
+                viewFinder.findViewById(R.id.histogram_view),
+                viewFinder.findViewById(R.id.zoom_slider_view));
         if (finderOverlayViews.histogram instanceof HistogramView) {
             ((HistogramView) finderOverlayViews.histogram).setPreviewSource(preview);
         }
@@ -376,6 +378,7 @@ public final class MainActivity extends Activity {
         try {
             capabilities = Camera2Capabilities.inspect(this, lens);
             resetPerLensSettings();
+            configureZoomControl();
             populateSettingTiles(capabilities);
             updateProjectTileValues();
             if (formatValueText != null) {
@@ -390,6 +393,20 @@ public final class MainActivity extends Activity {
             populateSettingTiles(null);
             status.setText("CAMERA ID " + lens.id + " · CAPABILITY READ FAILED");
         }
+    }
+
+    private void configureZoomControl() {
+        if (finderOverlayViews == null || !(finderOverlayViews.zoom instanceof ZoomView)
+                || capabilities == null) return;
+        ZoomView zoom = (ZoomView) finderOverlayViews.zoom;
+        float min = Math.max(1f, capabilities.minZoomRatio);
+        float max = Math.max(min, capabilities.maxZoomRatio);
+        zoom.setRange(min, max);
+        zoom.setZoomRatio(1f);
+        boolean usable = max > min + 0.01f;
+        zoom.setVisibility(usable ? View.VISIBLE : View.GONE);
+        zoom.setOnZoomChangedListener(ratio -> previewController.setZoomRatio(ratio));
+        previewController.setZoomRatio(1f);
     }
 
     private void resetPerLensSettings() {
@@ -1034,10 +1051,12 @@ public final class MainActivity extends Activity {
         final View frame;
         final View grid;
         final View histogram;
-        ViewFinderOverlayViews(View frame, View grid, View histogram) {
+        final View zoom;
+        ViewFinderOverlayViews(View frame, View grid, View histogram, View zoom) {
             this.frame = frame;
             this.grid = grid;
             this.histogram = histogram;
+            this.zoom = zoom;
         }
     }
 
@@ -1117,6 +1136,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (recording) {
+            uiHandler.removeCallbacks(timecodeRunnable);
+            uiHandler.post(timecodeRunnable);
+        }
         if (!batteryReceiverRegistered) {
             androidx.core.content.ContextCompat.registerReceiver(this, batteryReceiver,
                     new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
