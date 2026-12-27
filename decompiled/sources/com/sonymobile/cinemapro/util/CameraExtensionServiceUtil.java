@@ -42,31 +42,41 @@ public class CameraExtensionServiceUtil {
         Intent intent = new Intent();
         intent.setClassName(CAMERA_COMMON_PACKAGE, CAMERA_EXTENSION_SERVICE_CLASS);
         Context context = CinemaProApplication.getContext();
-        boolean zBindService = context.bindService(intent, this.mServiceConnection, 1);
-        this.mShouldUnbind = zBindService;
-        if (zBindService) {
-            if (CamLog.DEBUG) {
-                CamLog.m77d("bind Camera extension service succeed");
-                return;
+        boolean bound = context.bindService(intent, this.mServiceConnection, 1);
+        this.mShouldUnbind = bound;
+        if (!bound) {
+            CamLog.m79e("Optional Sony camera extension service is unavailable; using Camera2 controls.");
+            this.mService = null;
+            CountDownLatch signal = this.mConnectedSignal;
+            this.mConnectedSignal = null;
+            this.mServiceConnection = null;
+            if (signal != null) {
+                signal.countDown();
             }
             return;
         }
-        context.unbindService(this.mServiceConnection);
+        if (CamLog.DEBUG) {
+            CamLog.m77d("bind Camera extension service succeed");
+        }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public void stopService() {
-        if (this.mShouldUnbind) {
+        if (this.mShouldUnbind && this.mServiceConnection != null) {
             this.mShouldUnbind = false;
             Context context = CinemaProApplication.getContext();
             if (CamLog.DEBUG) {
                 CamLog.m77d("unbindService Camera extension service");
             }
-            context.unbindService(this.mServiceConnection);
-            this.mServiceConnection = null;
-            this.mService = null;
-            this.mConnectedSignal = null;
+            try {
+                context.unbindService(this.mServiceConnection);
+            } catch (IllegalArgumentException e) {
+                CamLog.m78e("Camera extension service was already unbound.", e);
+            }
         }
+        this.mServiceConnection = null;
+        this.mService = null;
+        this.mConnectedSignal = null;
     }
 
     private class ServiceConnectionCallback implements ServiceConnection {

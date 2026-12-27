@@ -1422,10 +1422,24 @@ public class CameraDeviceHandler {
 
     private void applyIso(CameraParameters cameraParameters) {
         int iso = cameraParameters.getIso();
-        if (iso <= 0) {
-            iso = ((Integer) PlatformCapability.getSupportedIsoRange(cameraParameters.getCameraId(), Boolean.valueOf("auto".equals(cameraParameters.getHybridZoom()))).getLower()).intValue();
+        android.util.Range<Integer> supportedRange =
+            PlatformCapability.getSupportedIsoRange(
+                cameraParameters.getCameraId(),
+                Boolean.valueOf("auto".equals(cameraParameters.getHybridZoom())));
+        if (supportedRange == null) {
+            if (iso <= 0) {
+                CamLog.m79e("Camera2 device does not expose a manual ISO range; retaining auto exposure.");
+                return;
+            }
+        } else {
+            if (iso <= 0) {
+                iso = supportedRange.getLower().intValue();
+            }
+            iso = Math.max(supportedRange.getLower().intValue(),
+                Math.min(iso, supportedRange.getUpper().intValue()));
         }
-        this.mCaptureRequestHolder.set(CaptureRequest.SENSOR_SENSITIVITY, Integer.valueOf(iso));
+        this.mCaptureRequestHolder.set(
+            CaptureRequest.SENSOR_SENSITIVITY, Integer.valueOf(iso));
     }
 
     private void applyHistogramMode(CameraParameters cameraParameters) {

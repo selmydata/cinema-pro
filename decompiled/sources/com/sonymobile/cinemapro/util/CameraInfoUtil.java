@@ -9,6 +9,7 @@ import com.sonymobile.cinemapro.configuration.parameters.CapturingMode;
 import com.sonymobile.cinemapro.device.CameraInfo;
 import com.sonymobile.cinemapro.util.capability.CameraSensorInfo;
 import com.sonymobile.cinemapro.util.capability.PlatformCapability;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

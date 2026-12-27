@@ -385,28 +385,24 @@ final class CameraStaticParameters {
     }
 
     public Range<Integer> getSupportedIsoRange() {
-        Range<Integer> range;
-        int[] iArr = (int[]) tryGetCharacteristics(SomcCameraCharacteristicsKeys.SONYMOBILE_SENSOR_INFO_VIDEO_SENSITIVITY_RANGES);
-        if (iArr != null) {
-            int i = 0;
-            while (true) {
-                if (i >= iArr.length) {
-                    range = null;
+        Range<Integer> vendorRange = null;
+        int[] values = (int[]) tryGetCharacteristics(
+            SomcCameraCharacteristicsKeys.SONYMOBILE_SENSOR_INFO_VIDEO_SENSITIVITY_RANGES);
+        if (values != null && values.length >= 4) {
+            for (int i = 0; i + 3 < values.length; i += 4) {
+                if (values[i] == 0 && values[i + 1] == 0) {
+                    vendorRange = new Range<>(
+                        Integer.valueOf(values[i + 2]),
+                        Integer.valueOf(values[i + 3]));
                     break;
                 }
-                if (iArr[i] == 0 && iArr[i + 1] == 0) {
-                    range = new Range<>(Integer.valueOf(iArr[i + 2]), Integer.valueOf(iArr[i + 3]));
-                    break;
-                }
-                i += 4;
             }
-        } else {
-            range = (Range) this.mCharacteristics.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
         }
-        if (CamLog.VERBOSE) {
-            CamLog.m77d("getSupportedIsoRange(): " + range);
+        if (vendorRange != null) {
+            return vendorRange;
         }
-        return range;
+        return (Range<Integer>) tryGetCharacteristics(
+            CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
     }
 
     public Range<Integer> getSupportedHdrIsoRange(Boolean bool) {
