@@ -128,6 +128,7 @@ public final class MainActivity extends Activity {
     private Float selectedAperture;
     private Float selectedManualFocus;
     private Range<Integer> selectedFpsRange;
+    private Camera2Capabilities.HighSpeedOption selectedHighSpeedOption;
     private Size selectedPreviewSize;
     private boolean started;
     private boolean recording;
@@ -407,6 +408,7 @@ public final class MainActivity extends Activity {
         selectedAperture = null;
         selectedManualFocus = null;
         selectedFpsRange = chooseDefaultFpsRange(capabilities);
+        selectedHighSpeedOption = null;
         selectedPreviewSize = chooseDefaultPreviewSize(capabilities);
     }
 
@@ -477,9 +479,10 @@ public final class MainActivity extends Activity {
         lookTile.setEnabled(hasLookModes);
         lookTile.setOnClickListener(v -> showLookPicker());
 
-        boolean hasHighFps = caps != null && !caps.highSpeedFpsRanges().isEmpty();
+        boolean hasHighFps = caps != null && !caps.highSpeedOptions.isEmpty();
         captureFpsTile.setVisibility(hasHighFps ? View.VISIBLE : View.GONE);
-        captureFpsTile.setValue(hasHighFps ? "30–60" : "—");
+        captureFpsTile.setValue(selectedHighSpeedOption == null ? "—"
+                : selectedHighSpeedOption.fpsRange.getUpper() + " FPS");
         captureFpsTile.setOnClickListener(v -> showFpsPicker(true));
 
         if (irisTile != null) {
@@ -530,8 +533,10 @@ public final class MainActivity extends Activity {
             fpsTile.setValue(formatFpsRange(selectedFpsRange));
         }
         if (captureFpsTile != null && capabilities != null) {
-            boolean supported = !capabilities.highSpeedFpsRanges().isEmpty();
+            boolean supported = !capabilities.highSpeedOptions.isEmpty();
             captureFpsTile.setVisibility(supported ? View.VISIBLE : View.GONE);
+            captureFpsTile.setValue(selectedHighSpeedOption == null ? "—"
+                    : selectedHighSpeedOption.fpsRange.getUpper() + " FPS");
         }
         if (lensTile != null && selected != null) lensTile.setValue("ID " + selected.id);
     }
@@ -548,6 +553,7 @@ public final class MainActivity extends Activity {
             if (selectedPreviewSize != null && size.equals(selectedPreviewSize)) current = i;
         }
         SonySettingDialog.show(this, "RESOLUTION", labels, current, index -> {
+            selectedHighSpeedOption = null;
             selectedPreviewSize = sizes.get(index);
             previewController.setPreviewSize(selectedPreviewSize);
             updateProjectTileValues();
@@ -556,10 +562,30 @@ public final class MainActivity extends Activity {
 
     private void showFpsPicker(boolean highSpeed) {
         if (capabilities == null) return;
-        List<Range<Integer>> ranges = highSpeed
-                ? capabilities.highSpeedFpsRanges() : capabilities.normalFpsRanges();
+        if (highSpeed) {
+            List<Camera2Capabilities.HighSpeedOption> options = capabilities.highSpeedOptions;
+            if (options.isEmpty()) {
+                toast("No constrained high-speed stream is advertised by this camera");
+                return;
+            }
+            List<String> labels = new ArrayList<>();
+            int current = Math.max(0, options.indexOf(selectedHighSpeedOption));
+            for (Camera2Capabilities.HighSpeedOption option : options) {
+                labels.add(formatResolution(option.size) + " · " + formatFpsRange(option.fpsRange));
+            }
+            SonySettingDialog.show(this, "CAPTURE FPS", labels, current, index -> {
+                selectedHighSpeedOption = options.get(index);
+                selectedPreviewSize = selectedHighSpeedOption.size;
+                selectedFpsRange = selectedHighSpeedOption.fpsRange;
+                previewController.setHighSpeedMode(selectedPreviewSize, selectedFpsRange);
+                updateProjectTileValues();
+            });
+            return;
+        }
+
+        List<Range<Integer>> ranges = capabilities.normalFpsRanges();
         if (ranges.isEmpty()) {
-            toast("No additional frame-rate ranges are exposed by this camera");
+            toast("No normal project frame-rate ranges are exposed by this camera");
             return;
         }
         List<String> labels = new ArrayList<>();
@@ -569,12 +595,12 @@ public final class MainActivity extends Activity {
             labels.add(formatFpsRange(range));
             if (range.equals(selectedFpsRange)) current = i;
         }
-        SonySettingDialog.show(this, highSpeed ? "CAPTURE FPS" : "PROJECT FPS",
-                labels, current, index -> {
-                    selectedFpsRange = ranges.get(index);
-                    previewController.setTargetFpsRange(selectedFpsRange);
-                    updateProjectTileValues();
-                });
+        SonySettingDialog.show(this, "PROJECT FPS", labels, current, index -> {
+            selectedHighSpeedOption = null;
+            selectedFpsRange = ranges.get(index);
+            previewController.setTargetFpsRange(selectedFpsRange);
+            updateProjectTileValues();
+        });
     }
 
     private void showWhiteBalancePicker() {
@@ -873,6 +899,7 @@ public final class MainActivity extends Activity {
         manualExposureNs = capabilities.exposureTimeRange == null ? 16_666_667L
                 : clampLong(16_666_667L, capabilities.exposureTimeRange.getLower(),
                         capabilities.exposureTimeRange.getUpper());
+        selectedHighSpeedOption = null;
         selectedFpsRange = chooseDefaultFpsRange(capabilities);
         previewController.setWhiteBalanceMode(selectedAwbMode);
         previewController.setAutoFocusMode(selectedAfMode);
@@ -946,7 +973,11 @@ public final class MainActivity extends Activity {
     private void startVideoRecording() {
         if (selected == null || videoRecorder == null) return;
         status.setText("PREPARING RECORDING · CAMERA ID " + selected.id);
+        Size recordingSize = selectedPreviewSize;
+        Range<Integer> recordingFps = selectedFpsRange;
+        boolean highSpeed = selectedHighSpeedOption != null;
         previewController.stopPreview(() -> videoRecorder.start(selected, preview,
+                recordingSize, recordingFps, highSpeed,
                 new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recording = true;
