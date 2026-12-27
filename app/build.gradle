@@ -6,11 +6,13 @@ def recoveredResourcesDir = layout.buildDirectory.dir("generated/recovered-res")
 
 tasks.register("prepareRecoveredResources", Sync) {
     from(rootProject.file("decompiled/resources/res")) {
-        // Apktool's decoded NinePatch assets preserve valid AAPT border data.
+        // JADX's NinePatch chunks and plural tables fail AAPT2 validation.
         exclude("**/*.9.png")
+        exclude("**/plurals.xml")
     }
     from(rootProject.file("apktool-out/res")) {
         include("**/*.9.png")
+        include("**/plurals.xml")
     }
     into(recoveredResourcesDir)
 }
