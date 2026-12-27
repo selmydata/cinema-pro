@@ -34,7 +34,7 @@ tasks.register("prepareRecoveredResources", Sync) {
                 .each { aar ->
                     zipTree(aar).matching { include "res/values/attrs.xml" }.files
                         .each { dependencyAttrsFile ->
-                            def matcher = dependencyAttrsFile.getText("UTF-8") =~ /<attr\\s+name=["']([^"']+)["']/
+                            def matcher = dependencyAttrsFile.getText("UTF-8") =~ /<attr\s+name=["']([^"']+)["']/
                             matcher.each { match -> dependencyOwnedAttrs.add(match[1]) }
                         }
                 }
@@ -48,7 +48,6 @@ tasks.register("prepareRecoveredResources", Sync) {
                 xml = xml.replaceAll(pattern, "")
             }
             attrsFile.setText(xml, "UTF-8")
-        }
         }
     }
 }
