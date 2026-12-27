@@ -827,13 +827,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void bindProjectTiles() {
-        SettingsButton resolution = controlRoot.findViewById(R.id.resolution_view);
-        SettingsButton fps = controlRoot.findViewById(R.id.fps_view);
-        if (resolution != null) resolution.setOnClickListener(v -> showResolutionPicker());
-        if (fps != null) fps.setOnClickListener(v -> showFpsPicker(false));
-    }
-
     private Range<Integer> chooseDefaultFpsRange(Camera2Capabilities caps) {
         if (caps == null || caps.fpsRanges.length == 0) return null;
         for (Range<Integer> range : caps.fpsRanges) {
