@@ -59,7 +59,7 @@ final class Camera2LensDiscovery implements AutoCloseable {
     private final Handler main = new Handler(android.os.Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("CinemaPro-LensProbe");
     private final Handler worker;
-    private final List<String> ids = CameraIdRange.ids(2, 15);
+    private final List<String> ids = CameraIdRange.primaryAndExtendedIds();
     private final List<LensCandidate> passed = new ArrayList<>();
     private final Set<String> logicalIds = new HashSet<>();
     private final Map<String, String> physicalParents = new HashMap<>();
