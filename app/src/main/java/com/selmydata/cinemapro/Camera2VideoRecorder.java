@@ -49,6 +49,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private Surface previewSurface;
     private Surface recorderSurface;
     private volatile boolean recording;
+    private volatile boolean preparing;
     private volatile boolean closed;
     private File outputFile;
     private Listener listener;
@@ -84,16 +85,22 @@ final class Camera2VideoRecorder implements AutoCloseable {
         return recording;
     }
 
+    boolean isBusy() {
+        return recording || preparing;
+    }
+
     void start(Camera2LensDiscovery.LensCandidate lens, TextureView view,
                Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
                Listener listener) {
-        if (closed || recording) return;
+        if (closed || recording || preparing) return;
+        preparing = true;
         this.listener = listener;
         requestedVideoSize = requestedSize;
         requestedFpsRange = fpsRange;
         highSpeedRecording = highSpeed && !lens.physical
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
         if (highSpeed && !highSpeedRecording) {
+            preparing = false;
             postError("High-speed recording is unavailable for this camera route");
             return;
         }
@@ -218,6 +225,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
                         configured.setRepeatingRequest(builder.build(), null, worker);
                     }
                     recorder.start();
+                    preparing = false;
                     recording = true;
                     worker.removeCallbacks(audioLevelPoll);
                     worker.post(audioLevelPoll);
@@ -276,6 +284,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
                 postError("Recording was too short or the encoder failed: " + e.getMessage());
             } finally {
                 recording = false;
+                preparing = false;
                 cleanup(false);
             }
             if (saved) postStopped(finishedFile);
@@ -300,6 +309,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     private void fail(String message) {
         recording = false;
+        preparing = false;
         worker.removeCallbacks(audioLevelPoll);
         cleanup(false);
         postError(message);
@@ -355,6 +365,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
                 try { recorder.stop(); } catch (Exception ignored) {}
             }
             recording = false;
+            preparing = false;
             cleanup(false);
         });
         thread.quitSafely();
