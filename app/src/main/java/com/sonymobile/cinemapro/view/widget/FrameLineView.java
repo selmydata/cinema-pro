@@ -57,12 +57,13 @@ public final class FrameLineView extends View {
         super.onSizeChanged(w, h, oldW, oldH);
         frame.set(getPaddingLeft(), getPaddingTop(), w - getPaddingRight(), h - getPaddingBottom());
         if (frame.width() <= 0 || frame.height() <= 0) return;
-        if ((float) frame.height() / frame.width() <= aspectRatio) {
-            int inset = (frame.width() - (int) (frame.height() / aspectRatio)) / 2;
+        float viewAspect = (float) frame.width() / frame.height();
+        if (viewAspect > aspectRatio) {
+            int inset = (frame.width() - (int) (frame.height() * aspectRatio)) / 2;
             frame.left += inset;
             frame.right -= inset;
         } else {
-            int inset = (frame.height() - (int) (frame.width() * aspectRatio)) / 2;
+            int inset = (frame.height() - (int) (frame.width() / aspectRatio)) / 2;
             frame.top += inset;
             frame.bottom -= inset;
         }
