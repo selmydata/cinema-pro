@@ -96,6 +96,7 @@ public final class MainActivity extends Activity {
     private TextView formatValueText;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private long recordingStartElapsed;
+    private int recordingFrameRate = 30;
     private boolean batteryReceiverRegistered;
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override public void onReceive(android.content.Context context, Intent intent) {
@@ -106,11 +107,12 @@ public final class MainActivity extends Activity {
         @Override public void run() {
             if (!recording || recordTimeText == null) return;
             long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - recordingStartElapsed);
-            long totalFrames = elapsed * 30L / 1000L;
-            long hours = totalFrames / (30L * 3600L);
-            long minutes = (totalFrames / (30L * 60L)) % 60L;
-            long seconds = (totalFrames / 30L) % 60L;
-            long frames = totalFrames % 30L;
+            long fps = Math.max(1, recordingFrameRate);
+            long totalFrames = elapsed * fps / 1000L;
+            long hours = totalFrames / (fps * 3600L);
+            long minutes = (totalFrames / (fps * 60L)) % 60L;
+            long seconds = (totalFrames / fps) % 60L;
+            long frames = totalFrames % fps;
             recordTimeText.setText(String.format(Locale.US, "%02d:%02d:%02d:%02d",
                     hours, minutes, seconds, frames));
             uiHandler.postDelayed(this, 33L);
@@ -1005,6 +1007,7 @@ public final class MainActivity extends Activity {
         status.setText("PREPARING RECORDING · CAMERA ID " + selected.id);
         Size recordingSize = selectedPreviewSize;
         Range<Integer> recordingFps = selectedFpsRange;
+        recordingFrameRate = recordingFps == null ? 30 : recordingFps.getUpper();
         boolean highSpeed = selectedHighSpeedOption != null;
         previewController.stopPreview(() -> videoRecorder.start(selected, preview,
                 recordingSize, recordingFps, highSpeed,
