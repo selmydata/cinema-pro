@@ -287,6 +287,7 @@ public class PlatformCapability {
                 }
                 if (cameraCapabilityListLoadCameraCapabilityFromPreferences == null) {
                     CamLog.m79e("Skipping camera with incomplete Camera2 capabilities: " + cameraId.name());
+                    sAvailableCameraIdsMap.remove(cameraId);
                     continue;
                 }
                 map.put(cameraId, cameraCapabilityListLoadCameraCapabilityFromPreferences);
@@ -361,6 +362,16 @@ public class PlatformCapability {
 
     public static Map<CameraInfo.CameraId, String> getAvailableCameraIdsMap() {
         return sAvailableCameraIdsMap;
+    }
+
+    public static boolean isCameraIdSupported(CameraInfo.CameraId cameraId) {
+        if (cameraId == null || !isPrepared()) {
+            return false;
+        }
+        synchronized (sPrepareStateLock) {
+            return sCameraCapabilityListMap != null
+                && sCameraCapabilityListMap.containsKey(cameraId);
+        }
     }
 
     public static CameraCapabilityList getCameraCapability(CameraInfo.CameraId cameraId) {
