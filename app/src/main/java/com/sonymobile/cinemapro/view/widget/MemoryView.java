@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Environment;
 import android.os.StatFs;
 import android.util.AttributeSet;
-import android.view.LayoutInflater;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -12,7 +11,7 @@ import com.selmydata.cinemapro.R;
 
 import java.text.DecimalFormat;
 
-/** Sony memory strip backed by the port's actual app-private clip storage. */
+/** Sony memory strip. Its child views are inflated by view_storage_info.xml itself. */
 public final class MemoryView extends LinearLayout {
     private TextView value;
 
@@ -21,7 +20,6 @@ public final class MemoryView extends LinearLayout {
     public MemoryView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         setOrientation(VERTICAL);
-        LayoutInflater.from(context).inflate(R.layout.view_storage_info, this, true);
     }
 
     @Override protected void onFinishInflate() {
