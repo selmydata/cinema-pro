@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Padamkan item?</item>
+        <item quantity="other">Padamkan item?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d klip</item>
+        <item quantity="other">%1$d klip</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d filem</item>
+        <item quantity="other">%1$d filem</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d item</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d projek</item>
+        <item quantity="other">%1$d projek</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">Berbaki 1 minit</item>
+        <item quantity="other">Berbaki %1$d minit</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 minit</item>
+        <item quantity="other">%1$d minit</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">Berbaki 1 saat</item>
+        <item quantity="other">Berbaki %1$d saat</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 saat</item>
+        <item quantity="other">%1$d saat</item>
+    </plurals>
+</resources>

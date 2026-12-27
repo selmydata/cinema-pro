@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layoutDirection="ltr"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:enabled="true" android:textColor="@color/cinema_pro_color_state_accent_text" android:gravity="center" android:layout_gravity="center_vertical" android:id="@id/disp" android:background="@drawable/button_background_color" android:layout_width="@dimen/cinema_pro_disp_button_width" android:layout_height="@dimen/cinema_pro_disp_button_height" android:text="@string/cinema_rec_1st_button_disp_txt" />
+</FrameLayout>

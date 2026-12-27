@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.sonymobile.cinemapro.view.tutorial.TutorialContainerView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tutorial_container_view"
+    android:background="@color/tutorial_bg_color"
+    android:visibility="invisible"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+    <ViewFlipper
+        android:id="@+id/flipper_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
+</com.sonymobile.cinemapro.view.tutorial.TutorialContainerView>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="cinema_pro_dialog_wb_ab_gm_slider_margin_top">0.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_mode_temp_ab_gm_setting_height">40.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_mode_temp_ab_gm_slider_layout_height_density_no_larger_than_420">48.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_mode_temp_header_padding">0.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_mode_temp_layout_height">40.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_mode_temp_middle_space_height">2.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_mode_temp_selector_height">168.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_selector_short_height">210.0dip</dimen>
+    <dimen name="cinema_pro_dialog_wb_temperature_middle_space_height">0.0dip</dimen>
+    <dimen name="cinema_pro_recording_iso_auto_height">48.0dip</dimen>
+    <dimen name="cinema_pro_recording_iso_selector_height">144.0dip</dimen>
+    <dimen name="cinema_pro_slider_view_group_height">222.0dip</dimen>
+    <dimen name="histogram_margin_end_with_zoom_recording">8.0dip</dimen>
+</resources>

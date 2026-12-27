@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">刪除項目？</item>
+        <item quantity="one">刪除項目？</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d個剪輯</item>
+        <item quantity="one">%1$d個剪輯</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d個影片</item>
+        <item quantity="one">%1$d個影片</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d個項目</item>
+        <item quantity="one">%1$d個項目</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d個專案</item>
+        <item quantity="one">%1$d個專案</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">剩餘%1$d分鐘</item>
+        <item quantity="one">剩餘1分鐘</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d分鐘</item>
+        <item quantity="one">1分鐘</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">剩餘%1$d秒</item>
+        <item quantity="one">剩餘1秒</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d秒</item>
+        <item quantity="one">1秒</item>
+    </plurals>
+</resources>

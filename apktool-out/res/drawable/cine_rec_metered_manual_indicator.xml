@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animation-list android:visible="true" android:variablePadding="false" android:oneshot="false"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:duration="@android:integer/config_mediumAnimTime" android:drawable="@drawable/cine_rec_mm_cursor_padding_icn" />
+    <item android:duration="@android:integer/config_mediumAnimTime" android:drawable="@drawable/cine_rec_mm_cursor_blink_icn" />
+</animation-list>

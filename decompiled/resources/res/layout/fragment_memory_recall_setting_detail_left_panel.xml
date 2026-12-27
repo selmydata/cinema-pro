@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:paddingTop="@dimen/memory_recall_preview_settings_margin_top"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingHorizontal="@dimen/memory_recall_preview_settings_margin_horizon">
+    <TextView
+        android:textSize="@dimen/memory_recall_section_title_text_size"
+        android:textColor="@color/memory_recall_detail_setting_title"
+        android:id="@+id/project_text"
+        android:paddingBottom="@dimen/memory_recall_section_title_padding_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/cinema_rec_1st_title_project_txt"
+        android:paddingStart="@dimen/memory_recall_section_title_padding_start"
+        app:layout_constraintBottom_toTopOf="@+id/preview_items_project_and_resolution"
+        app:layout_constraintTop_toTopOf="parent"/>
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/preview_items_project_and_resolution"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/memory_recall_project_and_resolution_margin_bottom"
+        app:layout_constraintBottom_toTopOf="@+id/clip_text"
+        app:layout_constraintTop_toBottomOf="@+id/project_text"/>
+    <TextView
+        android:textSize="@dimen/memory_recall_section_title_text_size"
+        android:textColor="@color/memory_recall_detail_setting_title"
+        android:id="@+id/clip_text"
+        android:paddingBottom="@dimen/memory_recall_section_title_padding_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/cinema_rec_1st_title_clip_txt"
+        android:paddingStart="@dimen/memory_recall_section_title_padding_start"
+        app:layout_constraintBottom_toTopOf="@+id/preview_items_others"
+        app:layout_constraintTop_toBottomOf="@+id/preview_items_project_and_resolution"/>
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/preview_items_others"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@+id/clip_text"/>
+</androidx.constraintlayout.widget.ConstraintLayout>

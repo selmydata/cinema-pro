@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">حذف العنصر؟</item>
+        <item quantity="other">حذف العناصر؟</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d من المقاطع</item>
+        <item quantity="other">%1$d من المقاطع</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d من الأفلام</item>
+        <item quantity="other">%1$d من الأفلام</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d من العناصر</item>
+        <item quantity="other">%1$d من العناصر</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d من المشروعات</item>
+        <item quantity="other">%1$d من المشروعات</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">دقيقة واحدة متبقية</item>
+        <item quantity="other">%1$d دقائق متبقية</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="other">%1$d دقائق</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">ثانية واحدة متبقية</item>
+        <item quantity="other">%1$d ثوانٍ متبقية</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">ثانية واحدة</item>
+        <item quantity="other">%1$d ثانية</item>
+    </plurals>
+</resources>

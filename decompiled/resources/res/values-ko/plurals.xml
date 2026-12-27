@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">항목을 삭제하시겠습니까?</item>
+        <item quantity="other">항목을 삭제하시겠습니까?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d개의 클립</item>
+        <item quantity="other">%1$d개의 클립</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d개의 영화</item>
+        <item quantity="other">%1$d개의 영화</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d개 항목</item>
+        <item quantity="other">%1$d개 항목</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d개의 프로젝트</item>
+        <item quantity="other">%1$d개의 프로젝트</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1분 남음</item>
+        <item quantity="other">%1$d분 남음</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1분</item>
+        <item quantity="other">%1$d분</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1초 남음</item>
+        <item quantity="other">%1$d초 남음</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1초</item>
+        <item quantity="other">%1$d초</item>
+    </plurals>
+</resources>

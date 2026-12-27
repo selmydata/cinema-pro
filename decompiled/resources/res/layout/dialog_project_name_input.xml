@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:orientation="vertical"
+        android:paddingTop="@dimen/cine_arch_dialog_project_name_input_vertical_padding"
+        android:paddingBottom="@dimen/cine_arch_dialog_project_name_input_vertical_padding"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/cine_arch_dialog_project_name_input_horizontal_padding"
+        android:paddingEnd="@dimen/cine_arch_dialog_project_name_input_horizontal_padding">
+        <TextView
+            android:textAppearance="@android:style/TextAppearance.DeviceDefault.Small"
+            android:id="@+id/txt_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/cine_arch_dialog_project_name_input_horizontal_margin"
+            android:layout_marginEnd="@dimen/cine_arch_dialog_project_name_input_horizontal_margin"/>
+        <EditText
+            android:textAppearance="@android:style/TextAppearance.DeviceDefault.Medium"
+            android:id="@+id/edit"
+            android:focusable="true"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLength="50"
+            android:inputType="text"
+            android:imeOptions="flagNoFullscreen"/>
+    </LinearLayout>
+</ScrollView>

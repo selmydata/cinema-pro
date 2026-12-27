@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal"
+    android:paddingTop="@dimen/cine_arch_vertical_margin"
+    android:paddingBottom="@dimen/cine_arch_vertical_margin"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <TextView
+        android:textAppearance="@style/TextAppearance.CineArch.Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/cine_arch_project_info_resolution_txt"
+        android:layout_marginStart="@dimen/cine_arch_text_horizontal_margin_large"/>
+    <TextView
+        android:textAppearance="@style/TextAppearance.CineArch.Description"
+        android:id="@+id/txt_resolution"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/cine_arch_text_horizontal_margin_small"/>
+    <TextView
+        android:textAppearance="@style/TextAppearance.CineArch.Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/cinema_arch_rec_project_fps_txt"
+        android:layout_marginStart="@dimen/cine_arch_text_horizontal_margin_large"/>
+    <TextView
+        android:textAppearance="@style/TextAppearance.CineArch.Description"
+        android:id="@+id/txt_fps"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/cine_arch_text_horizontal_margin_small"/>
+</LinearLayout>

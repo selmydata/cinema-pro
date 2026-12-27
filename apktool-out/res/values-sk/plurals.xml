@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">Odstrániť položky?</item>
+        <item quantity="one">Odstrániť položku?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">Počet klipov: %1$d</item>
+        <item quantity="one">%1$d klip</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">Počet filmov: %1$d</item>
+        <item quantity="one">%1$d film</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">Položky: %1$d</item>
+        <item quantity="one">%1$d položka</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">Počet projektov: %1$d</item>
+        <item quantity="one">%1$d projekt</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">Zostáva %1$d min.</item>
+        <item quantity="one">Zostáva 1 min.</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d min</item>
+        <item quantity="one">1 minúta</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">Zostáva %1$d s</item>
+        <item quantity="one">Zostáva 1 s</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d s</item>
+        <item quantity="one">1 sekunda</item>
+    </plurals>
+</resources>

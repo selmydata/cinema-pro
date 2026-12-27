@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 ਮਿੰ. ਬਾਕੀ ਬਚਿਆ</item>
+        <item quantity="other">%1$d ਮਿੰ. ਬਾਕੀ ਬਚੇ</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 ਮਿੰਟ</item>
+        <item quantity="other">%1$d ਮਿੰਟ</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 ਸਕਿੰ. ਬਾਕੀ ਬਚਿਆ</item>
+        <item quantity="other">%1$d ਸਕਿੰ. ਬਾਕੀ ਬਚੇ</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 ਸਕਿੰਟ</item>
+        <item quantity="other">%1$d ਸਕਿੰਟ</item>
+    </plurals>
+</resources>

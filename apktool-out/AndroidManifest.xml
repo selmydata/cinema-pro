@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?><manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="35" android:compileSdkVersionCodename="15" package="com.sonymobile.cinemapro" platformBuildVersionCode="35" platformBuildVersionName="15">
+    <compatible-screens/>
+    <queries>
+        <package android:name="com.android.musicfx"/>
+        <package android:name="com.sonymobile.providers.media"/>
+        <package android:name="com.google.android.apps.photos"/>
+        <intent>
+            <action android:name="com.sonymobile.moviecreator.intent.action.EDIT"/>
+            <data android:mimeType="video/mp4"/>
+        </intent>
+    </queries>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:maxSdkVersion="32" android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+    <uses-permission android:name="com.sonymobile.permission.CAMERA_ADDON"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <uses-permission android:name="com.sonymobile.permission.SOMC_CAMERA"/>
+    <uses-permission android:name="com.sonymobile.permission.CAMERA_STATUS_PROVIDER"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-feature android:name="android.hardware.camera"/>
+    <supports-screens android:largeScreens="true" android:normalScreens="true" android:smallScreens="true" android:xlargeScreens="true"/>
+    <permission android:name="com.sonymobile.cinemapro.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.sonymobile.cinemapro.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+    <application android:allowBackup="false" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:extractNativeLibs="false" android:hardwareAccelerated="true" android:icon="@drawable/cine_rec_application_icn" android:label="@string/cinema_rec_application_name_txt" android:name="com.sonymobile.cinemapro.CinemaProApplication" android:resizeableActivity="false" android:supportsRtl="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <activity android:colorMode="wideColorGamut" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:label="@string/cinema_rec_application_name_txt" android:launchMode="singleTask" android:name="com.sonymobile.cinemapro.CinemaProActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme" android:windowSoftInputMode="stateAlwaysHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:name="com.sonyericsson.cameracommon.activity.RequestPermissionActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:launchMode="singleTask" android:name="com.sonymobile.cinemapro.CinemaProFirstBootActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:name="com.sonymobile.cinemapro.SettingInfoActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+        <activity android:exported="false" android:name="com.sonymobile.cinemapro.common.util.storage.StorageAccessPermissionActivity" android:screenOrientation="landscape" android:theme="@style/Common.Empty">
+            <intent-filter>
+                <action android:name="com.sonymobile.cinemapro.permission.START_STORAGE_ACCESS_PERMISSION_ACTIVITY"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:launchMode="singleTask" android:name="com.sonymobile.cinemapro.CtaDataConsentActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:launchMode="singleTask" android:name="com.sonymobile.cinemapro.MrSaveSettingsActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:launchMode="singleTask" android:name="com.sonymobile.cinemapro.MrRecallSettingsActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+        <activity android:exported="false" android:name="com.sonymobile.cinemapro.debug.DebugMenuActivity" android:theme="@style/Theme.DebugMenu">
+            <intent-filter>
+                <action android:name="com.sonyericsson.debugmenu.ENTRY_INTENT"/>
+                <category android:name="com.sonyericsson.debugmenu.ENTRY_CATEGORY"/>
+            </intent-filter>
+        </activity>
+        <service android:exported="false" android:foregroundServiceType="camera" android:minSdkVersion="34" android:name="com.sonymobile.cinemapro.service.SavingService"/>
+        <uses-library android:name="com.sonyericsson.idd" android:required="false"/>
+        <uses-library android:name="com.sony.device" android:required="true"/>
+        <activity android:configChanges="fontScale|keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:name="com.sonyericsson.album.video.player.PlayerActivity" android:resizeableActivity="false" android:screenOrientation="behind" android:theme="@style/Theme.Light.Player" android:windowSoftInputMode="adjustPan">
+            <intent-filter>
+                <action android:name="com.google.android.apps.photos.OEM_VIEW"/>
+                <action android:name="com.sonyericsson.album.video.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="video/*"/>
+            </intent-filter>
+        </activity>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:name="com.sonyericsson.album.video.player.MultiWindowActivity" android:resizeableActivity="true" android:visibleToInstantApps="true"/>
+        <service android:exported="false" android:name="com.sonyericsson.album.video.player.service.VideoPlayerService"/>
+        <receiver android:exported="true" android:name="com.sonyericsson.album.video.player.controller.MediaButtonEventReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:exported="false" android:name="com.sonyericsson.album.video.common.ChosenShareComponentReceiver"/>
+        <activity android:exported="false" android:name="com.sonymobile.album.cinema.ui.TopActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="com.sonymobile.album.cinema.intent.action.LAUNCH_ARCHIVE_TOP"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity android:label="@string/cine_arch_actionbar_title_final_film_txt" android:name="com.sonymobile.album.cinema.ui.cinemalist.CinemaListActivity" android:parentActivityName="com.sonymobile.album.cinema.ui.TopActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar"/>
+        <activity android:label="@string/cine_arch_actionbar_title_project_txt" android:name="com.sonymobile.album.cinema.ui.projectlist.ProjectListActivity" android:parentActivityName="com.sonymobile.album.cinema.ui.TopActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar"/>
+        <activity android:exported="false" android:name="com.sonymobile.album.cinema.ui.project.ProjectActivity" android:parentActivityName="com.sonymobile.album.cinema.ui.projectlist.ProjectListActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="com.sonymobile.album.cinema.intent.action.VIEW_CINEMA_PROJECT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity android:launchMode="singleTop" android:name="com.sonymobile.album.cinema.ui.project.ClipCombineActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.Translucent"/>
+        <activity android:label="@string/cine_arch_actionbar_title_grab_txt" android:name="com.sonymobile.album.cinema.ui.screengrab.ScreenGrabListActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar"/>
+        <activity android:exported="false" android:name="com.sonymobile.album.cinema.ui.screengrab.ScreenGrabPagerActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar.Fullscreen">
+            <intent-filter>
+                <action android:name="com.sonymobile.album.cinema.intent.action.VIEW_SCREEN_GRAB"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
+        <activity android:exported="false" android:label="@string/cine_arch_actionbar_title_project_txt" android:name="com.sonymobile.album.cinema.ui.projectlist.ProjectPickerActivity" android:screenOrientation="sensor" android:theme="@style/CineArchTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="com.sonymobile.album.cinema.intent.action.PICK_CINEMA_PROJECT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <service android:exported="false" android:name="com.sonymobile.album.cinema.util.MarkInMigrationService">
+            <intent-filter>
+                <action android:name="com.sonymobile.album.cinema.intent.action.MIGRATION_SERVICE"/>
+            </intent-filter>
+        </service>
+        <service android:exported="false" android:foregroundServiceType="dataSync" android:minSdkVersion="34" android:name="com.sonymobile.album.cinema.service.VideoCombineService"/>
+        <service android:exported="false" android:name="com.sonymobile.album.cinema.service.ProjectMigrationService" android:permission="android.permission.BIND_JOB_SERVICE">
+            <intent-filter>
+                <action android:name="com.sonymobile.album.cinema.intent.action.MIGRATE_CINEMA_PROJECT"/>
+            </intent-filter>
+        </service>
+        <receiver android:exported="false" android:name="com.sonymobile.album.cinema.receiver.ChosenComponentReceiver"/>
+        <receiver android:exported="false" android:name="com.sonymobile.album.cinema.receiver.PinShortcutReceiver"/>
+        <activity android:configChanges="keyboard|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:name="com.sonymobile.calibration.ui.SpiritLevelCalibrationActivity" android:resizeableActivity="false" android:screenOrientation="landscape" android:theme="@style/SomcCameraTheme"/>
+    </application>
+</manifest>

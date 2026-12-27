@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center_vertical" android:orientation="vertical" android:background="@android:color/black" android:layout_width="@dimen/memory_recall_preview_items_height" android:layout_height="@dimen/memory_recall_preview_items_weight" android:layout_margin="@dimen/memory_recall_preview_items_divider" android:paddingStart="@dimen/memory_recall_preview_items_padding_start"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:textSize="@dimen/memory_recall_preview_items_title_text_size" android:textColor="@color/cinema_pro_text_color_primary" android:gravity="center_vertical" android:id="@id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" />
+    <Space android:layout_width="0.0dip" android:layout_height="@dimen/memory_recall_preview_items_space_title_and_value" />
+    <TextView android:textSize="@dimen/memory_recall_preview_items_value_text_size" android:textColor="@color/cinema_pro_text_color_primary" android:gravity="center_vertical" android:id="@id/value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" />
+</LinearLayout>

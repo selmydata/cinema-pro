@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="abc_action_bar_home_description">Navigate home</string>
+    <string name="abc_action_bar_up_description">Navigate up</string>
+    <string name="abc_action_menu_overflow_description">More options</string>
+    <string name="abc_action_mode_done">Done</string>
+    <string name="abc_activity_chooser_view_see_all">See all</string>
+    <string name="abc_activitychooserview_choose_application">Choose an app</string>
+    <string name="abc_capital_off">OFF</string>
+    <string name="abc_capital_on">ON</string>
+    <string name="abc_menu_alt_shortcut_label">Alt+</string>
+    <string name="abc_menu_ctrl_shortcut_label">Ctrl+</string>
+    <string name="abc_menu_delete_shortcut_label">delete</string>
+    <string name="abc_menu_enter_shortcut_label">enter</string>
+    <string name="abc_menu_function_shortcut_label">Function+</string>
+    <string name="abc_menu_meta_shortcut_label">Meta+</string>
+    <string name="abc_menu_shift_shortcut_label">Shift+</string>
+    <string name="abc_menu_space_shortcut_label">space</string>
+    <string name="abc_menu_sym_shortcut_label">Sym+</string>
+    <string name="abc_prepend_shortcut_label">Menu+</string>
+    <string name="abc_search_hint">Search…</string>
+    <string name="abc_searchview_description_clear">Clear query</string>
+    <string name="abc_searchview_description_query">Search query</string>
+    <string name="abc_searchview_description_search">Search</string>
+    <string name="abc_searchview_description_submit">Submit query</string>
+    <string name="abc_searchview_description_voice">Voice search</string>
+    <string name="abc_shareactionprovider_share_with">Share with</string>
+    <string name="abc_shareactionprovider_share_with_application">Share with %s</string>
+    <string name="abc_toolbar_collapse_description">Collapse</string>
+    <string name="call_notification_answer_action">Answer</string>
+    <string name="call_notification_answer_video_action">Video</string>
+    <string name="call_notification_decline_action">Decline</string>
+    <string name="call_notification_hang_up_action">Hang Up</string>
+    <string name="call_notification_incoming_text">Incoming call</string>
+    <string name="call_notification_ongoing_text">Ongoing call</string>
+    <string name="call_notification_screening_text">Screening an incoming call</string>
+    <string name="cine_arch_multi_or_popup_window_txt">Cannot use Cinema Pro in Multi-window or a pop-up window. Close the window and try again. If you are using Multi-window, you can drag the middle of the split bar to make Cinema Pro full screen.</string>
+    <string name="cinema_rec_1st_disp_custom_txt">Customize DISP</string>
+    <string name="cinema_rec_1st_peaking_color_txt">Peaking color</string>
+    <string name="cinema_rec_1st_value_look_8_txt">Soft Monochrome</string>
+    <string name="cinema_rec_2nd_title_lens_stab_txt">Stabilizer</string>
+    <string name="cinema_rec_2nd_value_look_8_txt">Soft Monochrome</string>
+    <string name="cinema_rec_3rd_title_auto_focus_txt">Auto focus</string>
+    <string name="cinema_rec_3rd_value_focus_speed_sec_txt">sec</string>
+    <string name="cinema_rec_accessibility_focal_length_txt">%d millimeters</string>
+    <string name="cinema_rec_accessibility_lens_txt">%1$s millimeters to %2$s millimeters</string>
+    <string name="cinema_rec_description_different_fps_txt">Could not create a final film because the selected clips have different FPS values. Select only clips with the same FPS and try again.</string>
+    <string name="cinema_rec_description_wb_custom_txt">Adjust WB according to the center area of the screen</string>
+    <string name="cinema_rec_dialog_button_move_txt">NEXT</string>
+    <string name="cinema_rec_dialog_sw_license_txt">Software license</string>
+    <string name="cinema_rec_dialog_user_data_collection_txt">If you agree below, Sony will collect your &lt;b>&lt;a href=#personal-data>personal data&lt;/a>&lt;/b> to provide customized support and improve devices and services. Sony will handle your data per our &lt;b>&lt;a href=https://www.sonymobile.com/privacy/>Privacy Policy&lt;/a>&lt;/b>.</string>
+    <string name="cinema_rec_error_dialog_low_batt_in_recording_txt">Recording stopped due to low battery. Charge your device and try again.</string>
+    <string name="cinema_rec_error_dialog_max_file_grab_txt">"Cannot take a screengrab because the maximum number of screengrabs has been reached for this project.
+Please create a new project."</string>
+    <string name="cinema_rec_error_dialog_max_recording_time_txt">Recording stopped due to maximum recording time limitation</string>
+    <string name="cinema_rec_error_dialog_mr_saved_txt">Need to create a new project because an existing clip has a different Project FPS or Resolution</string>
+    <string name="cinema_rec_error_dialog_not_authorized_txt">Due to security reasons, use of Cinema Pro has been restricted.</string>
+    <string name="cinema_rec_memory_error_dialog_full_txt">Internal memory full. Please delete files to make storage space.</string>
+    <string name="cinema_rec_tab_sd_card_txt">SD</string>
+    <string name="cinema_rec_tutorial_contents_howto_0_txt">"Sony has a long history of developing professional imaging equipment for broadcasters and creators throughout the world. CineAlta is Sony's brand of digital cinematography products that are trusted by the Hollywood motion picture industry and beyond.
+
+Cinematography Pro enables you to shoot cinematic footage, using a workflow and Looks (color expressions) based on our flagship CineAlta VENICE.
+You are now free to capture your creative vision."</string>
+    <string name="cinema_rec_tutorial_contents_howto_1_txt">"Movies are created using the warmth that can only come from film, and this is expressed using Looks.
+
+The VENICE CS Look is based upon the s709 color science used on the VENICE camera.
+
+Select this or one of the pre-installed Looks to ensure that your next creation is as expressive as you imagined."</string>
+    <string name="cinema_rec_tutorial_contents_howto_2_txt">"First, decide the settings for your project.
+
+These settings are fixed after you record a clip.
+Recorded clips are saved inside of the project.
+
+To create a new project or load an existing one, tap the button in the top right."</string>
+    <string name="cinema_rec_video_explanatory_setting_txt">For stable 4K video recording, you must not change this setting unless you use a high-speed SD card (UHS Speed Class 1 or higher, or Speed Class 10 recommended).</string>
+    <string name="expand_button_title">Advanced</string>
+    <string name="mv_dialog_body_custom_value_not_reflect_txt">Depending on the content, you may not be able to customize subtitles.</string>
+    <string name="mv_dialog_body_playback_error_unauthorized_txt">Authorization failed. Could not play.</string>
+    <string name="mv_settings_sbt_back_color_txt">Background color</string>
+    <string name="mv_settings_sbt_edge_color_txt">Edge color</string>
+    <string name="mv_settings_sbt_font_color_txt">Font color</string>
+    <string name="mv_settings_subtitle_settings_sub_txt">Customize font settings for subtitles</string>
+    <string name="search_menu_title">Search</string>
+    <string name="status_bar_notification_info_overflow">999+</string>
+    <string name="summary_collapsed_preference_list">%1$s, %2$s</string>
+    <string name="v7_preference_off">OFF</string>
+    <string name="v7_preference_on">ON</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:foreground="?attr/selectableItemBackground">
+    <ImageView
+        android:id="@+id/img_thumbnail"
+        android:background="@color/cine_arch_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:foreground="@color/cine_arch_dim_40"
+        android:scaleType="centerCrop"/>
+    <LinearLayout
+        android:gravity="center_horizontal"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+        <TextView
+            android:id="@+id/txt_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            style="@style/TextAppearance.CineArch.Panel.Title"/>
+        <TextView
+            android:id="@+id/txt_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/cine_arch_text_vertical_margin_large"
+            style="@style/TextAppearance.CineArch.Panel.Description"/>
+    </LinearLayout>
+</FrameLayout>

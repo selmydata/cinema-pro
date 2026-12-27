@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:icon="@drawable/cine_arch_clip_sort_descending_icn"
+        android:id="@+id/action_sort"
+        android:title="@string/cine_arch_menu_sort_txt"
+        app:showAsAction="always"/>
+    <item
+        android:id="@+id/action_select"
+        android:title="@string/cine_arch_menu_select_txt"/>
+    <item
+        android:id="@+id/action_combine"
+        android:title="@string/cine_arch_menu_create_txt"/>
+    <item
+        android:id="@+id/action_delete"
+        android:title="@string/cine_arch_menu_delete_txt"/>
+    <item
+        android:id="@+id/action_share"
+        android:title="@string/cine_arch_menu_share_txt"/>
+    <item
+        android:id="@+id/action_favorite"
+        android:title="@string/cine_arch_menu_flag_txt"/>
+    <item
+        android:id="@+id/action_delete_project"
+        android:title="@string/cine_arch_menu_delete_project_txt"/>
+    <item
+        android:id="@+id/action_rename_project"
+        android:title="@string/cine_arch_menu_rename_project_txt"/>
+</menu>

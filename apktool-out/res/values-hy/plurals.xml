@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">Մնացել է %1$d րոպե</item>
+        <item quantity="one">Մնացել է 1 րոպե</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d րոպե</item>
+        <item quantity="one">1 րոպե</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">Մնացել է %1$d վրկ</item>
+        <item quantity="one">Մնացել է 1 վրկ</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d վայրկյան</item>
+        <item quantity="one">1 վայրկյան</item>
+    </plurals>
+</resources>

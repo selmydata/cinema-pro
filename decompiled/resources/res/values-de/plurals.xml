@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Element löschen?</item>
+        <item quantity="other">Objekte löschen?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d Clip</item>
+        <item quantity="other">%1$d Clips</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d Film</item>
+        <item quantity="other">%1$d Filme</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d Objekt</item>
+        <item quantity="other">%1$d Objekte</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d Projekt</item>
+        <item quantity="other">%1$d Projekte</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 Min. übrig</item>
+        <item quantity="other">%1$d Min. übrig</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 Sek. übrig</item>
+        <item quantity="other">%1$d Sek. übrig</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 Sekunde</item>
+        <item quantity="other">%1$d Sekunden</item>
+    </plurals>
+</resources>

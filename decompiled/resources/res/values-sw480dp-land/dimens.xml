@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="dashboard_poster_height">123dp</dimen>
+    <dimen name="dashboard_poster_width">123dp</dimen>
+    <dimen name="scale_indicator_margin_left">15dp</dimen>
+    <dimen name="scale_indicator_margin_top">47dp</dimen>
+</resources>

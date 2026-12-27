@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="cinema_pro_recording_focus_button_margin_start">24.0dip</dimen>
+    <dimen name="cinema_pro_recording_frame_slider_width">238.0dip</dimen>
+    <dimen name="cinema_pro_slider_view_group_height">218.0dip</dimen>
+    <dimen name="dashboard_poster_height">110.0dip</dimen>
+    <dimen name="dashboard_poster_width">110.0dip</dimen>
+    <dimen name="player_controller_timing_min_height">38.0dip</dimen>
+    <dimen name="preference_category_padding_start">56.0dip</dimen>
+    <dimen name="scale_indicator_height">108.0dip</dimen>
+    <dimen name="scale_indicator_margin_left">10.0dip</dimen>
+    <dimen name="scale_indicator_margin_top">75.0dip</dimen>
+    <dimen name="scale_indicator_width">108.0dip</dimen>
+</resources>

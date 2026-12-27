@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">Засталася 1 хв.</item>
+        <item quantity="other">Засталося %1$d хв.</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 хвіліна</item>
+        <item quantity="other">%1$d хвілін</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">Засталася 1 сек.</item>
+        <item quantity="other">Засталося %1$d сек.</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 секунда</item>
+        <item quantity="other">%1$d секунд</item>
+    </plurals>
+</resources>

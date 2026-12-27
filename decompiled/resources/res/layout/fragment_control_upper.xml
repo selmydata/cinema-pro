@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/entire_setting_dialog"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+    <View
+        android:id="@+id/main"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layoutDirection="inherit"
+        android:layout_marginStart="@dimen/cinema_pro_screen_start_margin"
+        app:layout_constraintDimensionRatio="21:9"
+        app:layout_constraintEnd_toStartOf="@+id/rec_button_space_right"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"/>
+    <View
+        android:id="@+id/bottom"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/cinema_pro_clip_info_frame_top_margin"
+        android:layout_marginBottom="@dimen/cinema_pro_clip_info_frame_bottom_margin"
+        android:layoutDirection="inherit"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="@+id/main"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/main"/>
+    <View
+        android:id="@+id/right"
+        android:layout_width="@dimen/cinema_pro_setting_frame_width"
+        android:layout_height="0dp"
+        android:layout_marginBottom="@dimen/cinema_pro_setting_frame_margin_bottom_for_rec_position_upper"
+        android:layoutDirection="inherit"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/rec_button_space_right"
+        app:layout_constraintVertical_weight="1"/>
+    <View
+        android:id="@+id/rec_button_space_right"
+        android:layout_width="@dimen/cinema_pro_setting_frame_width"
+        android:layout_height="@dimen/cinema_pro_rec_frame_height_for_upper"
+        android:layoutDirection="inherit"
+        app:layout_constraintBottom_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/right"/>
+</androidx.constraintlayout.widget.ConstraintLayout>

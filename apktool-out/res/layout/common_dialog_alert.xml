@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ScrollView android:clipToPadding="false" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0">
+        <TextView android:id="@android:id/message" android:paddingTop="@dimen/common_dialog_message_top_margin" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingStart="?dialogPreferredPadding" android:paddingEnd="?dialogPreferredPadding" style="@style/TextAppearance.AppCompat.Subhead" />
+    </ScrollView>
+    <FrameLayout android:layout_width="fill_parent" android:layout_height="wrap_content" android:minHeight="?listPreferredItemHeightSmall" android:paddingStart="?dialogPreferredPadding" android:paddingEnd="?dialogPreferredPadding">
+        <CheckBox android:textColor="?textColorAlertDialogListItem" android:gravity="center_vertical" android:layout_gravity="center_vertical" android:id="@android:id/checkbox" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginStart="-6.0dip" />
+    </FrameLayout>
+</LinearLayout>

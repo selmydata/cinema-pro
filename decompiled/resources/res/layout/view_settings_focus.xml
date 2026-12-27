@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.sonymobile.cinemapro.view.widget.SettingsButton xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/focus_view"
+    android:layout_width="0dp"
+    android:layout_height="@dimen/cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420"
+    android:layout_weight="1"
+    app:style="two_line"
+    app:title="@string/cinema_rec_1st_title_focus_txt"
+    app:value="@string/cinema_rec_1st_value_focus_manual_txt"
+    app:value_id="@+id/focus_value"/>

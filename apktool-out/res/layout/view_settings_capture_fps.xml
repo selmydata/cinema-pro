@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.sonymobile.cinemapro.view.widget.SettingsButton android:id="@id/capture_fps_view" android:visibility="gone" android:layout_width="0.0dip" android:layout_height="@dimen/cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420" android:layout_weight="1.0" android:layout_marginStart="@dimen/cinema_pro_setting_frame_divider_width" app:style="two_line" app:title="@string/cinema_rec_1st_title_fps_txt" app:value="@string/cinema_rec_strings_no_value_setting_hyphen_txt" app:value_id="@id/capture_fps_value"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" />

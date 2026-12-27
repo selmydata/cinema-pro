@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">ഇനങ്ങൾ ഇല്ലാതാക്കണോ?</item>
+        <item quantity="one">ഇനം ഇല്ലാതാക്കണോ?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d ക്ലിപ്പുകൾ</item>
+        <item quantity="one">%1$d ക്ലിപ്പ്</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d ഫിലിമുകൾ</item>
+        <item quantity="one">%1$d ഫിലിം</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d ഇനങ്ങൾ</item>
+        <item quantity="one">%1$d ഇനം</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d പ്രോജക്റ്റുകൾ</item>
+        <item quantity="one">%1$d പ്രോജക്റ്റ്</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">%1$d മിനി. ശേഷിക്കുന്നു</item>
+        <item quantity="one">1 മിനി. ശേഷിക്കുന്നു</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d മിനിറ്റ്</item>
+        <item quantity="one">1 മിനിറ്റ്</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">%1$d സെക്ക. ശേഷി.</item>
+        <item quantity="one">1 സെക്ക. ശേഷി.</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d സെക്കന്‍ഡ്</item>
+        <item quantity="one">1 സെക്കന്‍ഡ്</item>
+    </plurals>
+</resources>

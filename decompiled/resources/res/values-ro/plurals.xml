@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Ştergeţi elementul?</item>
+        <item quantity="other">Ştergeţi elementele?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clipuri</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d filme</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d element</item>
+        <item quantity="other">%1$d elemente</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d proiect</item>
+        <item quantity="other">%1$d proiecte</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 min. rămas</item>
+        <item quantity="other">%1$d min. rămase</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 minut</item>
+        <item quantity="other">%1$d minute</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 sec. rămasă</item>
+        <item quantity="other">%1$d sec. rămase</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 secundă</item>
+        <item quantity="other">%1$d secunde</item>
+    </plurals>
+</resources>

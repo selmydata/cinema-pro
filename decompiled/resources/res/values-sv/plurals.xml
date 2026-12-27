@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Vill du ta bort objektet?</item>
+        <item quantity="other">Vill du ta bort objekten?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d klipp</item>
+        <item quantity="other">%1$d klipp</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d filmer</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d objekt</item>
+        <item quantity="other">%1$d objekt</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d projekt</item>
+        <item quantity="other">%1$d projekt</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 minut återstår</item>
+        <item quantity="other">%1$d minuter återstår</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 minut</item>
+        <item quantity="other">%1$d minuter</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 sekund återstår</item>
+        <item quantity="other">%1$d sekunder återstår</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 sekund</item>
+        <item quantity="other">%1$d sekunder</item>
+    </plurals>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Xóa mục?</item>
+        <item quantity="other">Xóa các mục?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clip</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d phim</item>
+        <item quantity="other">%1$d phim</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d mục</item>
+        <item quantity="other">%1$d mục</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d dự án</item>
+        <item quantity="other">%1$d dự án</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">còn 1 phút</item>
+        <item quantity="other">Còn %1$d phút</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 phút</item>
+        <item quantity="other">%1$d phút</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">còn 1 giây</item>
+        <item quantity="other">Còn %1$d giây</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 giây</item>
+        <item quantity="other">%1$d giây</item>
+    </plurals>
+</resources>

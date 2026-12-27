@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical"
+    android:background="@color/cinema_pro_settings_base_bg"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+    <LinearLayout
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="@dimen/cinema_pro_recording_frame_top_margin"
+        android:layoutDirection="locale"
+        android:paddingHorizontal="@dimen/cinema_pro_dialog_horizontal_padding">
+        <Button
+            android:orientation="horizontal"
+            android:id="@+id/top_button"
+            android:background="@drawable/button_background_color_flat"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/cinema_pro_recording_iso_auto_height"
+            android:text="@string/cinema_rec_push_auto_txt"
+            android:soundEffectsEnabled="false"
+            android:textAllCaps="false"
+            android:textDirection="locale"
+            app:layout_constraintTop_toTopOf="parent"
+            style="@style/TextAppearanceCinemaProRecordingIsoAuto"/>
+        <com.sonymobile.cinemapro.view.widget.DrumPicker
+            android:theme="@style/NumberPickerCinemaProRecordingSelector"
+            android:layout_gravity="center_vertical"
+            android:id="@+id/number_picker"
+            android:background="@color/cinema_pro_settings_bg"
+            android:descendantFocusability="blocksDescendants"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/cinema_pro_recording_iso_selector_height"
+            app:layout_constraintTop_toBottomOf="@+id/top_button"/>
+    </LinearLayout>
+</LinearLayout>

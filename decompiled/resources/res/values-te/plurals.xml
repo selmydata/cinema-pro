@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">ఐటమ్‌ను తొలగించాలా?</item>
+        <item quantity="other">ఐటమ్‌లను తొలగించాలా?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d క్లిప్</item>
+        <item quantity="other">%1$d క్లిప్‌లు</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d ఫిల్మ్</item>
+        <item quantity="other">%1$d ఫిల్మ్‌లు</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d ఐటమ్</item>
+        <item quantity="other">%1$d ఐటమ్‌లు</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d ప్రాజెక్ట్</item>
+        <item quantity="other">%1$d ప్రాజెక్ట్‌లు</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 నిమిషం మిగిలి ఉంది</item>
+        <item quantity="other">%1$d నిమిషాలు మిగిలాయి</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 నిమిషం</item>
+        <item quantity="other">%1$d నిమిషాలు</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 సెకను మిగిలి ఉంది</item>
+        <item quantity="other">%1$d సెకన్లు మిగిలాయి</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 సెకను</item>
+        <item quantity="other">%1$d సెకన్లు</item>
+    </plurals>
+</resources>

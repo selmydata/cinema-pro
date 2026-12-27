@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 min restante</item>
+        <item quantity="other">%1$d min restantes</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 s restante</item>
+        <item quantity="other">%1$d s restantes</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 segundo</item>
+        <item quantity="other">%1$d segundos</item>
+    </plurals>
+</resources>

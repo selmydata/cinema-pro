@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent" android:layoutDirection="locale"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="horizontal" android:id="@id/focus_label_setting" android:background="@drawable/button_background_color_flat" android:layout_width="fill_parent" android:layout_height="@dimen/cinema_pro_dialog_focus_item_height_density_no_larger_than_420">
+        <TextView android:gravity="start|center" android:layout_gravity="center_vertical" android:layout_width="0.0dip" android:layout_height="fill_parent" android:text="@string/cinema_rec_3rd_title_focus_marker_txt" android:layout_weight="1.0" style="@style/TextAppearanceCinemaProDialogButtonTitle" />
+        <TextView android:gravity="end|center" android:layout_gravity="center_vertical" android:id="@id/focus_label" android:focusable="true" android:layout_width="wrap_content" android:layout_height="fill_parent" android:layout_marginStart="@dimen/cinema_pro_text_margin_small" style="@style/TextAppearanceCinemaProDialogButtonValue" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:id="@id/pull_focus_speed_setting" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <TextView android:gravity="start|center" android:id="@id/focus_speed" android:layout_width="fill_parent" android:layout_height="@dimen/cinema_pro_dialog_focus_item_height_density_no_larger_than_420" android:text="@string/cinema_rec_3rd_title_focus_speed_txt" style="@style/TextAppearanceCinemaProDialogButtonTitle.NoState" />
+        <com.sonymobile.cinemapro.view.widget.DrumPicker android:theme="@style/NumberPickerCinemaProSelector" android:id="@id/number_picker" android:background="@color/cinema_pro_settings_bg" android:descendantFocusability="blocksDescendants" android:layout_width="fill_parent" android:layout_height="@dimen/cinema_pro_focus_detail_dialog_selector_height_density_no_larger_than_420" />
+    </LinearLayout>
+</LinearLayout>

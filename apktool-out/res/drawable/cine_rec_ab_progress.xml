@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:gravity="center" android:height="@dimen/cinema_pro_dialog_wb_ab_gm_slider_height" android:width="@dimen/cinema_pro_dialog_wb_ab_gm_slider_width" android:drawable="@drawable/cine_rec_wb_ab_slider_icn" />
+</layer-list>

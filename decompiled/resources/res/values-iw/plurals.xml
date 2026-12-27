@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">למחוק את הפריט?</item>
+        <item quantity="other">למחוק את הפריטים?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d סרטון</item>
+        <item quantity="other">%1$d סרטונים</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d סרט</item>
+        <item quantity="other">%1$d סרטים</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d פריט</item>
+        <item quantity="other">%1$d פריטים</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d פרויקט</item>
+        <item quantity="other">%1$d פרויקטים</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">נותרה דקה אחת</item>
+        <item quantity="other">%1$d דקות נותרו</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 דקה</item>
+        <item quantity="other">%1$d דקות</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">נותרה שנייה אחת</item>
+        <item quantity="other">%1$d שניות נותרו</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 שנייה</item>
+        <item quantity="other">%1$d שניות</item>
+    </plurals>
+</resources>

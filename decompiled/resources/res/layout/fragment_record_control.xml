@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+    <ImageView
+        android:layout_gravity="end|bottom"
+        android:id="@+id/button_video_rec"
+        android:focusable="true"
+        android:layout_width="@dimen/cinema_pro_rec_frame_icon_size"
+        android:layout_height="@dimen/cinema_pro_rec_frame_icon_size"
+        android:src="@drawable/cine_rec_start_rec_button"
+        android:contentDescription="@string/cinema_rec_accessibility_record_video_button_txt"
+        android:layoutDirection="inherit"
+        android:layout_marginEnd="@dimen/cinema_pro_rec_frame_margin_end"
+        android:accessibilityLiveRegion="polite"
+        android:layout_marginVertical="@dimen/cinema_pro_rec_frame_margin_vertical_for_rec_position_lower"/>
+</FrameLayout>

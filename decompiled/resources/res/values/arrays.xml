@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <array name="ux_recommended_video_size_array_default">
+        <item>_3840_2160</item>
+        <item>_1920_1080</item>
+    </array>
+    <array name="ux_recommended_video_size_array_eiger">
+        <item>_3840_1644</item>
+        <item>_2520_1080</item>
+    </array>
+    <array name="ux_recommended_video_size_array_milvus">
+        <item>_3840_1644</item>
+        <item>_2520_1080</item>
+    </array>
+    <array name="ux_recommended_video_size_array_vulture">
+        <item>_3840_1644</item>
+        <item>_2520_1080</item>
+    </array>
+</resources>

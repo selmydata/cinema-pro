@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layoutDirection="inherit"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.sonymobile.cinemapro.view.widget.AudioLevelWidget android:id="@id/audio_level_widget" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="@dimen/cinema_pro_clip_info_audio_level_width" android:contentDescription="@string/cinema_rec_1st_button_audio_control_txt" app:button="true" />
+    <Space android:layout_width="@dimen/cinema_pro_clip_info_item_time_code_margin_start" android:layout_height="0.0dip" />
+    <TextView android:gravity="center_horizontal" android:id="@id/state_record_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="@dimen/cinema_pro_clip_info_time_code_width" android:text="@string/cinema_rec_strings_recording_time_code_default_txt" android:importantForAccessibility="no" style="@style/TextAppearanceCinemaProControlTimeValue" />
+    <LinearLayout android:focusable="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:textDirection="locale" android:layoutDirection="locale">
+        <include android:gravity="center_vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" layout="@layout/view_spirit_level" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:importantForAccessibility="yes" android:textDirection="locale" android:layoutDirection="locale">
+        <TextView android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_title_height" android:text="@string/cinema_rec_1st_title_hdr_txt" style="@style/TextAppearanceCinemaProStateTitle" />
+        <TextView android:gravity="bottom" android:id="@id/hdr_value" android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_value_height" android:text="@string/cinema_rec_strings_no_value_setting_hyphen_txt" style="@style/TextAppearanceCinemaProStateValue" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:importantForAccessibility="yes" android:textDirection="locale" android:layoutDirection="locale">
+        <TextView android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_title_height" android:text="@string/cinema_rec_1st_title_format_txt" style="@style/TextAppearanceCinemaProStateTitle" />
+        <TextView android:gravity="bottom" android:id="@id/format_value" android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_value_height" android:text="@string/cinema_rec_strings_no_value_setting_hyphen_txt" style="@style/TextAppearanceCinemaProStateValue" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:importantForAccessibility="yes" android:textDirection="locale" android:layoutDirection="locale">
+        <TextView android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_title_height" android:text="@string/cinema_rec_1st_title_battery_txt" style="@style/TextAppearanceCinemaProStateTitle" />
+        <com.sonymobile.cinemapro.view.widget.BatteryTextView android:gravity="bottom" android:id="@id/batt_value" android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_value_height" android:minWidth="@dimen/cinema_pro_clip_info_battery_value_width" style="@style/TextAppearanceCinemaProStateValue" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:importantForAccessibility="yes" android:textDirection="locale" android:layoutDirection="locale">
+        <include android:layout_width="wrap_content" android:layout_height="wrap_content" layout="@layout/view_storage_info" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:importantForAccessibility="yes" android:textDirection="locale" android:layoutDirection="locale">
+        <TextView android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_title_height" android:text="@string/cinema_rec_3rd_title_mic_txt" style="@style/TextAppearanceCinemaProStateTitle" />
+        <TextView android:gravity="bottom" android:id="@id/mic_value" android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_value_height" android:text="@string/cinema_rec_1st_value_mic_lr_txt" style="@style/TextAppearanceCinemaProStateValue" />
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:id="@id/peaking_area" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="@dimen/cinema_pro_clip_info_item_margin_start" android:importantForAccessibility="yes" android:textDirection="locale" android:layoutDirection="locale">
+        <TextView android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_title_height" android:text="@string/cinema_rec_1st_title_peak_txt" style="@style/TextAppearanceCinemaProStateTitle" />
+        <TextView android:textColor="@color/calibration_title_text_color" android:gravity="bottom" android:id="@id/peaking_value" android:layout_width="wrap_content" android:layout_height="@dimen/cinema_pro_clip_info_item_value_height" android:text="@string/cinema_rec_common_value_off_txt" style="@style/TextAppearanceCinemaProStateValue" />
+    </LinearLayout>
+</LinearLayout>

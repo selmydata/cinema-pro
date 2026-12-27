@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:background="@android:color/black" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <FrameLayout android:id="@id/preview_frame" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <FrameLayout android:id="@id/record_control_frame" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <FrameLayout android:id="@id/control_frame" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+    <com.sonymobile.cinemapro.view.widget.SplashScreen android:id="@id/splash_screen" android:layout_width="fill_parent" android:layout_height="fill_parent" />
+</FrameLayout>

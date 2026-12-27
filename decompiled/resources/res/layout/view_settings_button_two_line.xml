@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:background="@drawable/button_background_color"
+    android:duplicateParentState="true"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingStart="@dimen/cinema_pro_setting_frame_horizontal_padding">
+    <TextView
+        android:gravity="center_vertical"
+        android:id="@+id/title"
+        android:duplicateParentState="true"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:elegantTextHeight="false"
+        style="@style/TextAppearanceCinemaProSettingsClipTitle"/>
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="@dimen/cinema_pro_setting_frame_button_two_line_divider_height"/>
+    <TextView
+        android:ellipsize="none"
+        android:gravity="center_vertical"
+        android:id="@+id/value"
+        android:duplicateParentState="true"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
+        android:singleLine="true"
+        android:elegantTextHeight="false"
+        style="@style/TextAppearanceCinemaProSettingsClipValue"/>
+</LinearLayout>

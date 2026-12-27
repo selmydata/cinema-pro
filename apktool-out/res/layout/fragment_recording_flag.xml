@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:layout_width="wrap_content" android:layout_height="fill_parent" android:layoutDirection="inherit"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <include android:layout_gravity="center" android:id="@id/disp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layoutDirection="inherit" android:layout_marginEnd="16.0dip" layout="@layout/view_disp_button" />
+    <com.sonymobile.cinemapro.view.widget.CheckableImageButton android:layout_gravity="center" android:id="@id/flag" android:background="@drawable/cine_rec_flag_button_icon" android:layout_width="@dimen/cinema_pro_flag_button_size" android:layout_height="@dimen/cinema_pro_flag_button_size" android:scaleType="center" android:contentDescription="@string/cinema_rec_1st_button_markin_add_txt" />
+</LinearLayout>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Элемент жойылсын ба?</item>
+        <item quantity="other">Элементтер жойылсын ба?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d клип</item>
+        <item quantity="other">%1$d клип</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d фильм</item>
+        <item quantity="other">%1$d фильм</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d элемент</item>
+        <item quantity="other">%1$d элемент</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d жоба</item>
+        <item quantity="other">%1$d жоба</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 минут қалды</item>
+        <item quantity="other">%1$d минут қалды</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 минут</item>
+        <item quantity="other">%1$d минут</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 секунд қалды</item>
+        <item quantity="other">%1$d секунд қалды</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 секунд</item>
+        <item quantity="other">%1$d секунд</item>
+    </plurals>
+</resources>

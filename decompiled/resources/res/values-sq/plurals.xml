@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Të fshihet objekti?</item>
+        <item quantity="other">Të fshihen objektet?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d klip</item>
+        <item quantity="other">%1$d klipe</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d filma</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d objekt</item>
+        <item quantity="other">%1$d objekte</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d projekt</item>
+        <item quantity="other">%1$d projekte</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 minutë e mbetur</item>
+        <item quantity="other">%1$d minuta të mbetura</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 minutë</item>
+        <item quantity="other">%1$d minuta</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 sekondë e mbetur</item>
+        <item quantity="other">%1$d sekonda të mbetura</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 sekondë</item>
+        <item quantity="other">%1$d sekonda</item>
+    </plurals>
+</resources>

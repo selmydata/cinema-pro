@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Izbrisati stavku?</item>
+        <item quantity="other">Izbrisati stavke?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d klip</item>
+        <item quantity="other">%1$d kli(ov)a</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d film(ov)a</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d stavka</item>
+        <item quantity="other">%1$d stavke/i</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d projekat</item>
+        <item quantity="other">%1$d projek(a)ta</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">preostao je jedan minut</item>
+        <item quantity="other">Preostalo %1$d minuta</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 minut</item>
+        <item quantity="other">%1$d minuta</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">preostala je 1 sekunda</item>
+        <item quantity="other">Preostalo %1$d sekundi</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 sekunda</item>
+        <item quantity="other">%1$d sekundi</item>
+    </plurals>
+</resources>

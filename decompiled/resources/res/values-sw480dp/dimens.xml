@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="dashboard_poster_height">107dp</dimen>
+    <dimen name="dashboard_poster_width">107dp</dimen>
+    <dimen name="player_video_title_textSize">21.5dp</dimen>
+    <dimen name="scale_indicator_height">162dp</dimen>
+    <dimen name="scale_indicator_margin_left">10dp</dimen>
+    <dimen name="scale_indicator_margin_top">75dp</dimen>
+    <dimen name="scale_indicator_width">162dp</dimen>
+</resources>

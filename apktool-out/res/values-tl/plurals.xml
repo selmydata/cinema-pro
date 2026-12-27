@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">I-delete ang mga item?</item>
+        <item quantity="one">I-delete ang item?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d (na) clip</item>
+        <item quantity="one">%1$d clip</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d (na) film</item>
+        <item quantity="one">%1$d film</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d (na) item</item>
+        <item quantity="one">%1$d item</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d (na) proyekto</item>
+        <item quantity="one">%1$d proyekto</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">%1$d minuto ang natitira</item>
+        <item quantity="one">1 minuto ang natitira</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d (na) minuto</item>
+        <item quantity="one">1 minuto</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">%1$d segundo ang natitira</item>
+        <item quantity="one">1 segundo ang natitira</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d segundo</item>
+        <item quantity="one">1 segundo</item>
+    </plurals>
+</resources>

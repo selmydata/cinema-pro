@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">ಐಟಂಗಳನ್ನು ಅಳಿಸುವುದೇ?</item>
+        <item quantity="one">ಐಟಂ ಅಳಿಸುವುದೇ?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d ಕ್ಲಿಪ್‌ಗಳು</item>
+        <item quantity="one">%1$d ಕ್ಲಿಪ್</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d ಚಲನಚಿತ್ರಗಳು</item>
+        <item quantity="one">%1$d ಚಲನಚಿತ್ರ</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d ಐಟಂಗಳು</item>
+        <item quantity="one">%1$d ಐಟಂ</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು</item>
+        <item quantity="one">%1$d ಪ್ರಾಜೆಕ್ಟ್</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">%1$d ನಿಮಿಷಗಳು ಉಳಿದಿದೆ</item>
+        <item quantity="one">1 ನಿಮಿಷ ಉಳಿದಿದೆ</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d ನಿಮಿಷಗಳು</item>
+        <item quantity="one">1 ನಿಮಿಷ</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">%1$d ಸೆಕೆಂಡುಗಳು ಉಳಿದಿದೆ</item>
+        <item quantity="one">1 ಸೆಕೆಂಡ್ ಉಳಿದಿದೆ</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d ಸೆಕೆಂಡುಗಳು</item>
+        <item quantity="one">1 ಕ್ಷಣ</item>
+    </plurals>
+</resources>

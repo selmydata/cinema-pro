@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent" android:layoutDirection="inherit"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <View android:layout_gravity="end|center" android:id="@id/rec_button_container" android:focusable="true" android:focusableInTouchMode="true" android:layout_width="@dimen/cinema_pro_rec_frame_icon_size" android:layout_height="@dimen/cinema_pro_rec_frame_icon_size" android:layout_marginEnd="@dimen/cinema_pro_rec_frame_margin_end" android:focusedByDefault="true" android:defaultFocusHighlightEnabled="false" />
+    <requestFocus />
+    <ImageView android:gravity="center" android:layout_gravity="start|center|top" android:id="@id/thermal_alert" android:visibility="gone" android:layout_width="@dimen/cinema_pro_thermal_alert_icn_size" android:layout_height="@dimen/cinema_pro_thermal_alert_icn_size" android:src="@drawable/cine_rec_high_temp_icn" android:importantForAccessibility="no" android:layoutDirection="ltr" android:layout_marginStart="@dimen/cinema_pro_recording_frame_thermal_alert_margin_end" />
+</FrameLayout>

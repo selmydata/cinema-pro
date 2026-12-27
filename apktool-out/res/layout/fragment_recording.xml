@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout android:id="@id/entire_setting_dialog" android:layout_width="fill_parent" android:layout_height="fill_parent" android:layoutDirection="ltr"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <include android:id="@id/main" android:layout_width="0.0dip" android:layout_height="0.0dip" android:layout_marginStart="@dimen/cinema_pro_screen_start_margin" app:layout_constraintDimensionRatio="21:9" app:layout_constraintEnd_toStartOf="@id/right" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" layout="@layout/fragment_recording_finder" />
+    <LinearLayout android:id="@id/bottom" android:layout_width="0.0dip" android:layout_height="0.0dip" android:baselineAligned="false" android:layoutDirection="inherit" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@id/right" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/main">
+        <HorizontalScrollView android:scrollbars="none" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0" android:layoutDirection="inherit">
+            <include android:layout_gravity="center_vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/cinema_pro_clip_info_frame_height" layout="@layout/fragment_recording_clip_info" />
+        </HorizontalScrollView>
+        <Space android:layout_width="@dimen/cinema_pro_image_margin_medium" android:layout_height="fill_parent" />
+        <include android:layout_gravity="center_vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" layout="@layout/fragment_recording_flag" />
+    </LinearLayout>
+    <include android:id="@id/right" android:layout_width="@dimen/cinema_pro_recording_frame_width" android:layout_height="0.0dip" android:layout_weight="1.0" android:layoutDirection="inherit" app:layout_constraintBottom_toTopOf="@id/rec_button_space_right" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" layout="@layout/fragment_recording_settings" />
+    <include android:id="@id/rec_button_space_right" android:layout_width="@dimen/cinema_pro_recording_frame_width" android:layout_height="wrap_content" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/right" layout="@layout/fragment_rec_button_space_recording" />
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">アイテムを削除しますか?</item>
+        <item quantity="other">アイテムを削除しますか?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clips</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$dアイテム</item>
+        <item quantity="other">%1$dアイテム</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d project</item>
+        <item quantity="other">%1$d projects</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">残り1分</item>
+        <item quantity="other">残り%1$d分</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1分</item>
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">残り1秒</item>
+        <item quantity="other">残り%1$d秒</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1秒</item>
+        <item quantity="other">%1$d秒</item>
+    </plurals>
+</resources>

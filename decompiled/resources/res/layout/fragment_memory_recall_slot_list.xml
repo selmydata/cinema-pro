@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:background="@color/memory_recall_background_color"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:orientation="horizontal"
+        android:id="@+id/header"
+        android:background="@android:color/black"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/memory_recall_title_area_height"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+        <ImageButton
+            android:textColor="@color/cinema_pro_text_color_primary"
+            android:layout_gravity="center_vertical"
+            android:id="@+id/back_key"
+            android:background="@android:color/transparent"
+            android:layout_width="@dimen/memory_recall_title_area_back_key_width"
+            android:layout_height="@dimen/memory_recall_title_area_back_key_height"
+            android:src="@drawable/cine_memory_recall_back_key_icn"
+            android:contentDescription="@string/cinema_rec_button_quit_txt"
+            android:layout_marginHorizontal="@dimen/memory_recall_title_area_back_key_margin_horizon"/>
+        <TextView
+            android:textSize="@dimen/memory_recall_title_text_size"
+            android:textColor="@color/cinema_pro_text_color_primary"
+            android:gravity="start|center_vertical"
+            android:id="@+id/header_title"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="@dimen/memory_recall_title_text_margin_start"/>
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/header">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/slot_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"/>
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

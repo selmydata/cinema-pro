@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <FrameLayout
+        android:id="@+id/fragment_screengrab_pager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
+    <View
+        android:id="@+id/view_navigation_bar_portrait"
+        android:background="@android:color/black"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/cine_arch_navigation_bar_height"
+        app:layout_constraintBottom_toBottomOf="parent"/>
+    <View
+        android:id="@+id/view_navigation_bar_seascape"
+        android:background="@android:color/black"
+        android:visibility="invisible"
+        android:layout_width="@dimen/cine_arch_navigation_bar_width"
+        android:layout_height="match_parent"
+        app:layout_constraintLeft_toLeftOf="parent"/>
+    <View
+        android:id="@+id/view_navigation_bar_landscape"
+        android:background="@android:color/black"
+        android:visibility="invisible"
+        android:layout_width="@dimen/cine_arch_navigation_bar_width"
+        android:layout_height="match_parent"
+        app:layout_constraintRight_toRightOf="parent"/>
+    <androidx.appcompat.widget.Toolbar
+        android:theme="@style/CineArchTheme.AppBarOverlay"
+        android:id="@+id/app_bar"
+        android:background="@drawable/cine_arch_fg_dim_50_gradient_270"
+        android:paddingTop="@dimen/cine_arch_status_bar_height"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintLeft_toRightOf="@+id/view_navigation_bar_seascape"
+        app:layout_constraintRight_toLeftOf="@+id/view_navigation_bar_landscape"
+        app:layout_constraintTop_toTopOf="parent"
+        app:navigationIcon="?attr/navigationIcon"
+        app:popupTheme="@style/CineArchTheme.PopupOverlay"/>
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="dashboard_poster_height">141.33dp</dimen>
+    <dimen name="dashboard_poster_width">141.33dp</dimen>
+    <dimen name="drawer_row_separator_height">2dp</dimen>
+    <dimen name="listitem_separator_line_height">2.66dp</dimen>
+    <dimen name="player_buffering_scale">1.5</dimen>
+    <dimen name="player_controller_timing_min_height">55dp</dimen>
+    <dimen name="player_overlay_margin_bottom">48dp</dimen>
+    <dimen name="player_progress_text_size">60sp</dimen>
+    <dimen name="player_seekbar_progress_dot_height">30dp</dimen>
+    <dimen name="player_seekbar_progress_dot_stroke_width">15dp</dimen>
+    <dimen name="player_seekbar_thumbOffset">15dp</dimen>
+    <dimen name="player_timing_text_size">16sp</dimen>
+    <dimen name="scale_indicator_height">203dp</dimen>
+    <dimen name="scale_indicator_margin_left">20dp</dimen>
+    <dimen name="scale_indicator_margin_top">85dp</dimen>
+    <dimen name="scale_indicator_width">203dp</dimen>
+    <dimen name="separator_title_width">680dp</dimen>
+    <dimen name="subtitle_settings_color_listitem_padding_left">24dp</dimen>
+    <dimen name="subtitle_settings_color_listitem_padding_right">36dp</dimen>
+    <dimen name="subtitle_settings_item_text_margin_left">10dp</dimen>
+    <dimen name="subtitle_settings_semi_transparency_margin_right">0dp</dimen>
+    <dimen name="subtitle_settings_separator_item_margin_bottom">22dp</dimen>
+    <dimen name="subtitle_settings_separetor_padding_top">28dp</dimen>
+    <dimen name="subtitle_settings_single_choice_listitem_padding_left">24dp</dimen>
+</resources>

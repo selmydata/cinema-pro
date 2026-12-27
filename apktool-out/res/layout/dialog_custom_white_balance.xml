@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent" android:layoutDirection="locale"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <TextView android:id="@id/custom_wb_text" android:paddingTop="@dimen/cinema_pro_dialog_custom_wb_vertical_padding" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="@string/cinema_rec_description_wb_custom_txt" android:paddingStart="@dimen/cinema_pro_dialog_horizontal_padding" android:paddingEnd="@dimen/cinema_pro_dialog_horizontal_padding" />
+    </LinearLayout>
+    <Space android:layout_width="fill_parent" android:layout_height="@dimen/cinema_pro_dialog_custom_wb_vertical_padding" />
+</LinearLayout>

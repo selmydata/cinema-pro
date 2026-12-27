@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Ištrinti elementą?</item>
+        <item quantity="other">Ištrinti elementus?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d klipas</item>
+        <item quantity="other">%1$d klip.</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d filmas</item>
+        <item quantity="other">%1$d film.</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d elementas</item>
+        <item quantity="other">%1$d elementai</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d projektas</item>
+        <item quantity="other">%1$d projekt.</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">Liko 1 min.</item>
+        <item quantity="other">Liko %1$d min.</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 min.</item>
+        <item quantity="other">%1$d min.</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">Liko 1 sek.</item>
+        <item quantity="other">Liko %1$d sek.</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 sek.</item>
+        <item quantity="other">%1$d sek.</item>
+    </plurals>
+</resources>

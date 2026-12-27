@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/cine_rec_shortcut_cinema_library_icn"
+        android:enabled="true"
+        android:shortcutId="archive_top_screen"
+        android:shortcutShortLabel="@string/cinema_rec_library_txt">
+        <intent
+            android:targetPackage="com.sonymobile.cinemapro"
+            android:action="com.sonymobile.album.cinema.intent.action.LAUNCH_ARCHIVE_TOP"
+            android:targetClass="com.sonymobile.album.cinema.ui.TopActivity">
+            <extra
+                android:name="com.sonymobile.album.cinema.intent.extra.SCREEN_FROM"
+                android:value="APP_SHORTCUT"/>
+        </intent>
+    </shortcut>
+</shortcuts>

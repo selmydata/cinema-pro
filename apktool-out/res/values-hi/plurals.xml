@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">आइटम हटाएँ?</item>
+        <item quantity="one">आइटम हटाएँ?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d क्लिप</item>
+        <item quantity="one">%1$d क्लिप</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d फ़िल्में</item>
+        <item quantity="one">%1$d फ़िल्म</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d आइटम</item>
+        <item quantity="one">%1$d आइटम</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d प्रोजेक्ट</item>
+        <item quantity="one">%1$d प्रोजेक्ट</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">%1$d मिनट शेष</item>
+        <item quantity="one">1 मिनट शेष</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d मिनट</item>
+        <item quantity="one">1 मिनट</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">%1$d सेकंड शेष</item>
+        <item quantity="one">1 सेकंड शेष</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d सेकंड</item>
+        <item quantity="one">1 सेकंड</item>
+    </plurals>
+</resources>

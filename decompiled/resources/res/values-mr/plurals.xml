@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">बाब हटवायची?</item>
+        <item quantity="other">बाबी हटवायच्या?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d क्लिप</item>
+        <item quantity="other">%1$d क्लिप्स</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d फिल्म</item>
+        <item quantity="other">%1$d फिल्म्स</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d बाब</item>
+        <item quantity="other">%1$d बाबी</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d प्रॉजेक्ट</item>
+        <item quantity="other">%1$d प्रॉजेक्ट्स</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">1 मिनिट शिल्लक</item>
+        <item quantity="other">%1$d मिनिटे शिल्लक</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 मिनिट</item>
+        <item quantity="other">%1$d मिनिटे</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">1 सेकंद शिल्लक</item>
+        <item quantity="other">%1$d सेकंद शिल्लक</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 सेकंद</item>
+        <item quantity="other">%1$d सेकंद</item>
+    </plurals>
+</resources>

@@ -1,0 +1,75 @@
+.class Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal$LazyAbortTask;
+.super Ljava/lang/Object;
+.source "StateMachine.java"
+
+# interfaces
+.implements Ljava/lang/Runnable;
+
+
+# annotations
+.annotation system Ldalvik/annotation/EnclosingClass;
+    value = Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;
+.end annotation
+
+.annotation system Ldalvik/annotation/InnerClass;
+    accessFlags = 0x2
+    name = "LazyAbortTask"
+.end annotation
+
+
+# instance fields
+.field final synthetic this$1:Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;
+
+
+# direct methods
+.method private constructor <init>(Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;)V
+    .locals 0
+
+    .line 2219
+    iput-object p1, p0, Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal$LazyAbortTask;->this$1:Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method
+
+.method synthetic constructor <init>(Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal$LazyAbortTask-IA;)V
+    .locals 0
+
+    invoke-direct {p0, p1}, Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal$LazyAbortTask;-><init>(Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;)V
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public run()V
+    .locals 1
+
+    .line 2222
+    sget-boolean v0, Lcom/sonymobile/cinemapro/common/util/CamLog;->DEBUG:Z
+
+    if-eqz v0, :cond_0
+
+    const-string v0, "invoke LazyAbortTask"
+
+    filled-new-array {v0}, [Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/sonymobile/cinemapro/common/util/CamLog;->d([Ljava/lang/String;)V
+
+    .line 2223
+    :cond_0
+    iget-object p0, p0, Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal$LazyAbortTask;->this$1:Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;
+
+    iget-object p0, p0, Lcom/sonymobile/cinemapro/controller/StateMachine$StateFatal;->this$0:Lcom/sonymobile/cinemapro/controller/StateMachine;
+
+    invoke-static {p0}, Lcom/sonymobile/cinemapro/controller/StateMachine;->-$$Nest$fgetmActivity(Lcom/sonymobile/cinemapro/controller/StateMachine;)Lcom/sonymobile/cinemapro/CinemaProActivity;
+
+    move-result-object p0
+
+    invoke-virtual {p0}, Lcom/sonymobile/cinemapro/CinemaProActivity;->terminateApplication()V
+
+    return-void
+.end method

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">ลบรายการหรือไม่?</item>
+        <item quantity="other">ลบรายการหรือไม่?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d คลิป</item>
+        <item quantity="other">%1$d คลิป</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d ภาพยนตร์</item>
+        <item quantity="other">%1$d ภาพยนตร์</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d รายการ</item>
+        <item quantity="other">%1$d รายการ</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d โปรเจ็กต์</item>
+        <item quantity="other">%1$d โปรเจ็กต์</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">เหลือ 1 นาที</item>
+        <item quantity="other">เหลือ %1$d นาที</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 นาที</item>
+        <item quantity="other">%1$d นาที</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">เหลือ 1 วินาที</item>
+        <item quantity="other">เหลือ %1$d วินาที</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 วินาที</item>
+        <item quantity="other">%1$d วินาที</item>
+    </plurals>
+</resources>

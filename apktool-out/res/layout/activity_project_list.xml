@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:id="@id/project_list_layout" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.google.android.material.appbar.AppBarLayout android:theme="@style/CineArchTheme.AppBarOverlay" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <include layout="@layout/view_app_bar" />
+    </com.google.android.material.appbar.AppBarLayout>
+    <com.google.android.material.tabs.TabLayout android:id="@id/storage_selector_tab" android:layout_width="fill_parent" android:layout_height="wrap_content" />
+    <fragment android:id="@id/fragment_project_list" android:layout_width="fill_parent" android:layout_height="fill_parent" class="com.sonymobile.album.cinema.ui.projectlist.ProjectListFragment" />
+</LinearLayout>

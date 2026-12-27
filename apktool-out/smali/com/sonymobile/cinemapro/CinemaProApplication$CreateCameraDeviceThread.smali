@@ -1,0 +1,103 @@
+.class Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;
+.super Ljava/lang/Object;
+.source "CinemaProApplication.java"
+
+# interfaces
+.implements Ljava/util/concurrent/Callable;
+
+
+# annotations
+.annotation system Ldalvik/annotation/EnclosingClass;
+    value = Lcom/sonymobile/cinemapro/CinemaProApplication;
+.end annotation
+
+.annotation system Ldalvik/annotation/InnerClass;
+    accessFlags = 0x2
+    name = "CreateCameraDeviceThread"
+.end annotation
+
+
+# instance fields
+.field private mService:Ljava/util/concurrent/ExecutorService;
+
+.field final synthetic this$0:Lcom/sonymobile/cinemapro/CinemaProApplication;
+
+
+# direct methods
+.method static bridge synthetic -$$Nest$fgetmService(Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;)Ljava/util/concurrent/ExecutorService;
+    .locals 0
+
+    iget-object p0, p0, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;->mService:Ljava/util/concurrent/ExecutorService;
+
+    return-object p0
+.end method
+
+.method public constructor <init>(Lcom/sonymobile/cinemapro/CinemaProApplication;Ljava/util/concurrent/ExecutorService;)V
+    .locals 0
+
+    .line 324
+    iput-object p1, p0, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;->this$0:Lcom/sonymobile/cinemapro/CinemaProApplication;
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    .line 325
+    iput-object p2, p0, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;->mService:Ljava/util/concurrent/ExecutorService;
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public bridge synthetic call()Ljava/lang/Object;
+    .locals 0
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/lang/Exception;
+        }
+    .end annotation
+
+    .line 321
+    invoke-virtual {p0}, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;->call()Ljava/lang/String;
+
+    move-result-object p0
+
+    return-object p0
+.end method
+
+.method public call()Ljava/lang/String;
+    .locals 3
+
+    .line 331
+    iget-object v0, p0, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;->this$0:Lcom/sonymobile/cinemapro/CinemaProApplication;
+
+    new-instance v1, Lcom/sonymobile/cinemapro/device/CameraDeviceHandler;
+
+    invoke-static {}, Lcom/sonymobile/cinemapro/CinemaProApplication;->-$$Nest$sfgetsContext()Landroid/content/Context;
+
+    move-result-object v2
+
+    invoke-direct {v1, v2}, Lcom/sonymobile/cinemapro/device/CameraDeviceHandler;-><init>(Landroid/content/Context;)V
+
+    invoke-static {v0, v1}, Lcom/sonymobile/cinemapro/CinemaProApplication;->-$$Nest$fputmCameraDeviceHandler(Lcom/sonymobile/cinemapro/CinemaProApplication;Lcom/sonymobile/cinemapro/device/CameraDeviceHandler;)V
+
+    .line 332
+    new-instance v0, Ljava/lang/Thread;
+
+    new-instance v1, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread$1;
+
+    invoke-direct {v1, p0}, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread$1;-><init>(Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;)V
+
+    invoke-direct {v0, v1}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;)V
+
+    .line 337
+    invoke-virtual {v0}, Ljava/lang/Thread;->start()V
+
+    .line 338
+    iget-object p0, p0, Lcom/sonymobile/cinemapro/CinemaProApplication$CreateCameraDeviceThread;->this$0:Lcom/sonymobile/cinemapro/CinemaProApplication;
+
+    const/4 v0, 0x0
+
+    invoke-static {p0, v0}, Lcom/sonymobile/cinemapro/CinemaProApplication;->-$$Nest$fputmCreateCameraDeviceTask(Lcom/sonymobile/cinemapro/CinemaProApplication;Ljava/util/concurrent/Future;)V
+
+    return-object v0
+.end method

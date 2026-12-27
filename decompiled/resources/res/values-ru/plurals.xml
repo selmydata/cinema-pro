@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Удалить объект?</item>
+        <item quantity="other">Удалить объекты?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d клип</item>
+        <item quantity="other">Клипы: %1$d</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d фильм</item>
+        <item quantity="other">Фильмы: %1$d</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d объект</item>
+        <item quantity="other">Объектов: %1$d</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d проект</item>
+        <item quantity="other">Проекты: %1$d</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">Осталась 1 мин.</item>
+        <item quantity="other">Осталось %1$d мин.</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 минута</item>
+        <item quantity="other">%1$d мин.</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">Осталась 1 сек.</item>
+        <item quantity="other">Осталось %1$d сек.</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 секунда</item>
+        <item quantity="other">%1$d секунд</item>
+    </plurals>
+</resources>

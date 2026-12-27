@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">Voleu suprimir elements?</item>
+        <item quantity="one">Voleu suprimir un element?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d clips</item>
+        <item quantity="one">%1$d clip</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d pel·lícules</item>
+        <item quantity="one">%1$d pel·lícula</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d elements</item>
+        <item quantity="one">%1$d element</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d projectes</item>
+        <item quantity="one">%1$d projecte</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">Queden %1$d min</item>
+        <item quantity="one">Queda 1 min</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d minuts</item>
+        <item quantity="one">1 minut</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">Queden %1$d s</item>
+        <item quantity="one">Queda 1 s</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d segons</item>
+        <item quantity="one">1 segon</item>
+    </plurals>
+</resources>

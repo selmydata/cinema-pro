@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="cine_arch_column_num_cinema_list">2</integer>
+    <integer name="cine_arch_column_num_clip_list">2</integer>
+    <integer name="cine_arch_column_num_project_list">3</integer>
+    <integer name="cine_arch_column_num_screengrab_list">3</integer>
+</resources>

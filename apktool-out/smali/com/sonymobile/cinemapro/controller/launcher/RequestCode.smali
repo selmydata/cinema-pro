@@ -1,0 +1,52 @@
+.class public Lcom/sonymobile/cinemapro/controller/launcher/RequestCode;
+.super Ljava/lang/Object;
+.source "RequestCode.java"
+
+
+# static fields
+.field public static final ADDONS:I = 0x13
+
+.field public static final BACKGROUND_DEFOCUS:I = 0x10
+
+.field public static final CROP_IMAGE_CAPTURE:I = 0x7
+
+.field public static final MONOCHROME:I = 0x11
+
+.field public static final NONE:I = -0x1
+
+.field public static final PLAYBACK:I = 0x1
+
+.field public static final PORTRAIT_SELFIE:I = 0x12
+
+.field public static final REQUEST_KEY_CAPTURING_MODE_SELECT:I = 0xa
+
+.field public static final REQUEST_MANDATORY_PERMISSIONS:I = 0xc
+
+.field public static final REQUEST_MEMORY_RECALL_SETTINGS:I = 0x1a
+
+.field public static final REQUEST_OPTIONAL_PERMISSIONS:I = 0xd
+
+.field public static final REQUEST_PROJECT_LOAD:I = 0x15
+
+.field public static final REQUEST_SAVE_CURRENT_SETTINGS:I = 0x19
+
+.field public static final REQUEST_SD_CARD_PERMISSION:I = 0x14
+
+.field public static final REQUEST_SPIRIT_LEVEL_CALIBRATION:I = 0x17
+
+.field public static final REQUEST_STORAGE_ACCESS_PERMISSION:I = 0x18
+
+.field public static final VIEWER:I = 0x8
+
+.field public static final VIEWER_SECURE:I = 0x9
+
+
+# direct methods
+.method public constructor <init>()V
+    .locals 0
+
+    .line 11
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="other">Dzēst vienumus?</item>
+        <item quantity="one">Dzēst vienumu?</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="other">%1$d klipi</item>
+        <item quantity="one">%1$d klips</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="other">%1$d filmas</item>
+        <item quantity="one">%1$d filma</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="other">%1$d objekti</item>
+        <item quantity="one">%1$d objekts</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="other">%1$d projekti</item>
+        <item quantity="one">%1$d projekts</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="other">Atlikušas %1$d min</item>
+        <item quantity="one">Atlikusi 1 min</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="other">%1$d minūtes</item>
+        <item quantity="one">1 minūte</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="other">Atlikušas %1$d s</item>
+        <item quantity="one">Atlikusi 1 s</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="other">%1$d sekundes</item>
+        <item quantity="one">1 sekunde</item>
+    </plurals>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_active="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/spirit_level_indicator_highlight_color"/>
+            <stroke
+                android:width="@dimen/cinema_pro_spirit_level_indicator_outline_thickness"
+                android:color="@color/spirit_level_indicator_outline_color"/>
+            <size
+                android:height="@dimen/cinema_pro_spirit_level_indicator_size"
+                android:width="@dimen/cinema_pro_spirit_level_indicator_whole_thickness"/>
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/spirit_level_value_indicator_color"/>
+            <stroke
+                android:width="@dimen/cinema_pro_spirit_level_indicator_outline_thickness"
+                android:color="@color/spirit_level_indicator_outline_color"/>
+            <size
+                android:height="@dimen/cinema_pro_spirit_level_indicator_size"
+                android:width="@dimen/cinema_pro_spirit_level_indicator_whole_thickness"/>
+        </shape>
+    </item>
+</selector>

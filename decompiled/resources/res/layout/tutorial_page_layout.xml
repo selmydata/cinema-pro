@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <TextView
+        android:id="@+id/tutorial_page_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/tutorial_title_text_margin_top"
+        android:layout_marginBottom="@dimen/tutorial_title_text_margin_bottom"
+        android:layout_marginStart="@dimen/tutorial_title_text_margin_left"
+        android:layout_marginEnd="@dimen/tutorial_title_text_margin_right"
+        style="@style/TextTutorialPageTitle"/>
+    <TextView
+        android:id="@+id/tutorial_page_description"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginBottom="@dimen/tutorial_description_text_margin_bottom"
+        android:text="@string/cinema_rec_tutorial_title_overview_txt"
+        android:layout_below="@+id/tutorial_page_title"
+        android:contentDescription="@string/cinema_rec_tutorial_title_overview_txt"
+        android:layout_marginStart="@dimen/tutorial_description_text_margin_left"
+        android:layout_marginEnd="@dimen/tutorial_description_text_margin_right"
+        style="@style/TextTutorialDescription"/>
+</RelativeLayout>

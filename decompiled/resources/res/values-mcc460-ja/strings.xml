@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mv_dialog_body_network_req_txt">ネットワーク接続が必要です。モバイルネットワークか、WLANに接続してください。</string>
+    <string name="mv_wireless_network_txt">WLANとﾓﾊﾞｲﾙﾃﾞｰﾀ通信を使用</string>
+</resources>

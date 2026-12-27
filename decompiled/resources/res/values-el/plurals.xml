@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cine_arch_dialog_delete_txt">
+        <item quantity="one">Διαγραφή στοιχείου;</item>
+        <item quantity="other">Διαγραφή στοιχείων;</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_clip_txt">
+        <item quantity="one">%1$d κλιπ</item>
+        <item quantity="other">%1$d κλιπ</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_final_film_txt">
+        <item quantity="one">%1$d ταινία</item>
+        <item quantity="other">%1$d ταινίες</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_grab_txt">
+        <item quantity="one">%1$d στοιχείο</item>
+        <item quantity="other">%1$d στοιχεία</item>
+    </plurals>
+    <plurals name="cine_arch_panel_number_project_txt">
+        <item quantity="one">%1$d έργο</item>
+        <item quantity="other">%1$d έργα</item>
+    </plurals>
+    <plurals name="mv_minute_remaining_txt">
+        <item quantity="one">Απομένει 1 λεπτ.</item>
+        <item quantity="other">Απομένουν %1$d λεπτ.</item>
+    </plurals>
+    <plurals name="mv_minute_txt">
+        <item quantity="one">1 λεπτό</item>
+        <item quantity="other">%1$d λεπτά</item>
+    </plurals>
+    <plurals name="mv_second_remaining_txt">
+        <item quantity="one">Απομένει 1 δευτ.</item>
+        <item quantity="other">Απομένουν %1$d δευτ.</item>
+    </plurals>
+    <plurals name="mv_second_txt">
+        <item quantity="one">1 δευτ.</item>
+        <item quantity="other">%1$d δευτ.</item>
+    </plurals>
+</resources>

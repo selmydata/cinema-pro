@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector android:autoMirrored="true"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <bitmap android:src="@drawable/cine_arch_action_bar_upper_bk_icn" android:alpha="0.5" />
+    </item>
+    <item>
+        <bitmap android:src="@drawable/cine_arch_action_bar_upper_bk_icn" />
+    </item>
+</selector>
