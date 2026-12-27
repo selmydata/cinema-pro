@@ -21,6 +21,31 @@ tasks.register("prepareRecoveredResources", Sync) {
         include("drawable/_avd_show_password__*_res_*.xml")
     }
     into(recoveredResourcesDir)
+    doLast {
+        // ConstraintLayout 2.2.x brings AppCompat/Core as runtime dependencies.
+        // Those libraries already define these AndroidX attrs; the recovered
+        // Sony resource table contains duplicate copies which AAPT2 rejects.
+        def attrsFile = recoveredResourcesDir.get().file("values/attrs.xml").asFile
+        if (attrsFile.exists()) {
+            def xml = attrsFile.getText("UTF-8")
+            def dependencyOwnedAttrs = [
+                "navigationMode", "tintMode", "tickMarkTintMode",
+                "autoSizeTextType", "actionBarSize", "buttonTintMode",
+                "fontProviderFetchStrategy", "fontStyle", "showDividers",
+                "alphabeticModifiers", "thumbTintMode", "buttonGravity",
+                "backgroundTintMode"
+            ]
+            dependencyOwnedAttrs.each { attrName ->
+                def escaped = java.util.regex.Pattern.quote(attrName)
+                def pattern = "(?s)\\s*<attr\\s+name=\\""
+                        + escaped + "\\"[^>]*>.*?</attr>|"
+                        + "\\s*<attr\\s+name=\\""
+                        + escaped + "\\"[^>]*/>"
+                xml = xml.replaceAll(pattern, "")
+            }
+            attrsFile.setText(xml, "UTF-8")
+        }
+    }
 }
 
 android {
