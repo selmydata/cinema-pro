@@ -6,10 +6,11 @@ def recoveredResourcesDir = layout.buildDirectory.dir("generated/recovered-res")
 
 tasks.register("prepareRecoveredResources", Sync) {
     from(rootProject.file("decompiled/resources/res")) {
-        exclude("drawable-xxhdpi/abc_list_divider_mtrl_alpha.9.png")
+        // Apktool's decoded NinePatch assets preserve valid AAPT border data.
+        exclude("**/*.9.png")
     }
-    from(rootProject.file("apktool-out/res/drawable-xxhdpi/abc_list_divider_mtrl_alpha.9.png")) {
-        into("drawable-xxhdpi")
+    from(rootProject.file("apktool-out/res")) {
+        include("**/*.9.png")
     }
     into(recoveredResourcesDir)
 }
@@ -49,7 +50,7 @@ android {
         main {
             // JADX provides Android-valid normalized names; a single broken
             // NinePatch is overlaid with the Apktool-decoded original.
-            res.srcDirs = [recoveredResourcesDir.get().asFile]
+            res.srcDirs += [recoveredResourcesDir.get().asFile]
             assets.srcDirs += [rootProject.file("decompiled/resources/assets")]
         }
     }
