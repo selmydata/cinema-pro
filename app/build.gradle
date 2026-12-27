@@ -34,7 +34,7 @@ tasks.register("prepareRecoveredResources", Sync) {
                 "fontProviderFetchStrategy", "fontStyle", "showDividers",
                 "alphabeticModifiers", "thumbTintMode", "buttonGravity",
                 "backgroundTintMode", "displayOptions", "fontProviderFetchTimeout",
-                "numericModifiers", "trackTintMode"
+                "numericModifiers", "trackTintMode", "showAsAction"
             ]
             dependencyOwnedAttrs.each { attrName ->
                 def escaped = java.util.regex.Pattern.quote(attrName)
