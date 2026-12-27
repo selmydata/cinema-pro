@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
@@ -16,6 +17,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Size;
+import android.util.Range;
 import android.view.Surface;
 import android.view.TextureView;
 
@@ -51,6 +53,9 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private File outputFile;
     private Listener listener;
     private int generation;
+    private Size requestedVideoSize;
+    private Range<Integer> requestedFpsRange;
+    private boolean highSpeedRecording;
     private final Runnable audioLevelPoll = new Runnable() {
         @Override public void run() {
             if (!recording || closed || recorder == null) return;
@@ -79,9 +84,19 @@ final class Camera2VideoRecorder implements AutoCloseable {
         return recording;
     }
 
-    void start(Camera2LensDiscovery.LensCandidate lens, TextureView view, Listener listener) {
+    void start(Camera2LensDiscovery.LensCandidate lens, TextureView view,
+               Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
+               Listener listener) {
         if (closed || recording) return;
         this.listener = listener;
+        requestedVideoSize = requestedSize;
+        requestedFpsRange = fpsRange;
+        highSpeedRecording = highSpeed && !lens.physical
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
+        if (highSpeed && !highSpeedRecording) {
+            postError("High-speed recording is unavailable for this camera route");
+            return;
+        }
         final int request = ++generation;
         worker.post(() -> prepareAndOpen(lens, view, request));
     }
@@ -100,13 +115,15 @@ final class Camera2VideoRecorder implements AutoCloseable {
             android.hardware.camera2.params.StreamConfigurationMap map =
                     c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             Size size = chooseVideoSize(map == null ? null
-                    : map.getOutputSizes(MediaRecorder.class));
+                    : map.getOutputSizes(MediaRecorder.class), requestedVideoSize,
+                    highSpeedRecording);
             if (size == null) {
                 postError("Camera does not expose a MediaRecorder output size");
                 return;
             }
 
             File movies = appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+            if (movies == null) movies = new File(appContext.getFilesDir(), "Movies");
             File folder = new File(movies, "CinemaPro");
             if (!folder.exists() && !folder.mkdirs()) {
                 postError("Cannot create the Cinema Pro clip folder");
@@ -116,7 +133,8 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
             texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
             previewSurface = new Surface(texture);
-            recorder = createRecorder(size, outputFile);
+            recorder = createRecorder(size, outputFile,
+                    requestedFpsRange == null ? 30 : requestedFpsRange.getUpper());
             recorderSurface = recorder.getSurface();
 
             manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
@@ -153,9 +171,12 @@ final class Camera2VideoRecorder implements AutoCloseable {
         value.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         value.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         value.setOutputFile(file.getAbsolutePath());
-        value.setVideoEncodingBitRate(Math.max(8_000_000,
-                size.getWidth() * size.getHeight() * 5));
-        value.setVideoFrameRate(30);
+        long suggestedBitrate = (long) size.getWidth() * size.getHeight()
+                * Math.max(30, requestedFpsRange == null ? 30 : requestedFpsRange.getUpper()) * 2L;
+        value.setVideoEncodingBitRate((int) Math.min(100_000_000L,
+                Math.max(8_000_000L, suggestedBitrate)));
+        value.setVideoFrameRate(Math.max(30,
+                requestedFpsRange == null ? 30 : requestedFpsRange.getUpper()));
         value.setVideoSize(size.getWidth(), size.getHeight());
         value.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
         value.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
@@ -184,7 +205,18 @@ final class Camera2VideoRecorder implements AutoCloseable {
                     builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
                     builder.set(CaptureRequest.CONTROL_AF_MODE,
                             CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
-                    configured.setRepeatingRequest(builder.build(), null, worker);
+                    if (requestedFpsRange != null) {
+                        builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, requestedFpsRange);
+                    }
+                    if (highSpeedRecording
+                            && configured instanceof CameraConstrainedHighSpeedCaptureSession) {
+                        CameraConstrainedHighSpeedCaptureSession hfr =
+                                (CameraConstrainedHighSpeedCaptureSession) configured;
+                        hfr.setRepeatingBurst(hfr.createHighSpeedRequestList(builder.build()),
+                                null, worker);
+                    } else {
+                        configured.setRepeatingRequest(builder.build(), null, worker);
+                    }
                     recorder.start();
                     recording = true;
                     worker.removeCallbacks(audioLevelPoll);
@@ -202,7 +234,10 @@ final class Camera2VideoRecorder implements AutoCloseable {
         };
 
         try {
-            if (lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (highSpeedRecording) {
+                camera.createConstrainedHighSpeedCaptureSession(
+                        Arrays.asList(previewSurface, recorderSurface), callback, worker);
+            } else if (lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 OutputConfiguration preview = new OutputConfiguration(previewSurface);
                 preview.setPhysicalCameraId(lens.id);
                 OutputConfiguration video = new OutputConfiguration(recorderSurface);
@@ -247,8 +282,12 @@ final class Camera2VideoRecorder implements AutoCloseable {
         });
     }
 
-    private static Size chooseVideoSize(Size[] sizes) {
+    private static Size chooseVideoSize(Size[] sizes, Size preferred, boolean requirePreferred) {
         if (sizes == null || sizes.length == 0) return null;
+        if (preferred != null) {
+            for (Size size : sizes) if (size.equals(preferred)) return size;
+            if (requirePreferred) return null;
+        }
         return Arrays.stream(sizes)
                 .filter(s -> s.getWidth() >= 640 && s.getHeight() >= 360)
                 .filter(s -> (double) s.getWidth() / s.getHeight() > 1.70
