@@ -39,6 +39,18 @@ tasks.register("prepareRecoveredResources", Sync) {
                         }
                 }
 
+            // Stable baseline for the known AppCompat/Core version bundled by
+            // the recovered app. The scan above catches additional transitive
+            // attrs as dependencies evolve.
+            dependencyOwnedAttrs.addAll([
+                "navigationMode", "tintMode", "tickMarkTintMode",
+                "autoSizeTextType", "actionBarSize", "buttonTintMode",
+                "fontProviderFetchStrategy", "fontStyle", "showDividers",
+                "alphabeticModifiers", "thumbTintMode", "buttonGravity",
+                "backgroundTintMode", "displayOptions", "fontProviderFetchTimeout",
+                "numericModifiers", "trackTintMode", "showAsAction", "iconTintMode"
+            ])
+
             def xml = attrsFile.getText("UTF-8")
             dependencyOwnedAttrs.each { attrName ->
                 def escaped = java.util.regex.Pattern.quote(attrName)
