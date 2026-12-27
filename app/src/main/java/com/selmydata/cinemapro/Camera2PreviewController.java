@@ -47,6 +47,7 @@ final class Camera2PreviewController implements AutoCloseable {
     private Rect activeArray;
     private int maxAfRegions;
     private int maxAeRegions;
+    private volatile float zoomRatio = 1f;
     private int generation;
     private boolean closed;
 
@@ -198,6 +199,12 @@ final class Camera2PreviewController implements AutoCloseable {
         builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
         builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
         builder.set(CaptureRequest.TONEMAP_MODE, tonemapMode);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio);
+            builder.set(CaptureRequest.SCALER_CROP_REGION, null);
+        } else {
+            builder.set(CaptureRequest.SCALER_CROP_REGION, currentCropRegion());
+        }
 
         if (manualIso != null && manualExposureNs != null) {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
@@ -231,6 +238,25 @@ final class Camera2PreviewController implements AutoCloseable {
                 if (listener != null) error(listener, "Camera2 rejected setting: " + e.getMessage());
             }
         });
+    }
+
+    void setZoomRatio(float ratio) {
+        zoomRatio = Math.max(1f, ratio);
+        updateRepeatingRequest();
+    }
+
+    private Rect currentCropRegion() {
+        if (activeArray == null) return null;
+        float ratio = Math.max(1f, zoomRatio);
+        int width = Math.max(2, Math.round(activeArray.width() / ratio));
+        int height = Math.max(2, Math.round(activeArray.height() / ratio));
+        int left = activeArray.centerX() - width / 2;
+        int top = activeArray.centerY() - height / 2;
+        left = Math.max(activeArray.left, left);
+        top = Math.max(activeArray.top, top);
+        int right = Math.min(activeArray.right, left + width);
+        int bottom = Math.min(activeArray.bottom, top + height);
+        return new Rect(left, top, right, bottom);
     }
 
     void setWhiteBalanceMode(int mode) {
@@ -291,8 +317,12 @@ final class Camera2PreviewController implements AutoCloseable {
             if (closed || session == null || device == null || previewRequest == null
                     || activeArray == null || maxAfRegions <= 0
                     || viewWidth <= 0 || viewHeight <= 0) return;
-            int sensorX = activeArray.left + Math.round((x / viewWidth) * activeArray.width());
-            int sensorY = activeArray.top + Math.round((y / viewHeight) * activeArray.height());
+            Rect visibleSensorRegion = currentCropRegion();
+            if (visibleSensorRegion == null) return;
+            int sensorX = visibleSensorRegion.left
+                    + Math.round((x / viewWidth) * visibleSensorRegion.width());
+            int sensorY = visibleSensorRegion.top
+                    + Math.round((y / viewHeight) * visibleSensorRegion.height());
             int halfWidth = Math.max(32, activeArray.width() / 12);
             int halfHeight = Math.max(32, activeArray.height() / 12);
             int left = Math.max(activeArray.left, sensorX - halfWidth);
