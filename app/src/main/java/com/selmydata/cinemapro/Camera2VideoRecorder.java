@@ -171,15 +171,14 @@ final class Camera2VideoRecorder implements AutoCloseable {
         }
     }
 
-    private MediaRecorder createRecorder(Size size, File file) throws IOException {
+    private MediaRecorder createRecorder(Size size, File file, int frameRate) throws IOException {
         MediaRecorder value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 ? new MediaRecorder(appContext) : new MediaRecorder();
         value.setAudioSource(MediaRecorder.AudioSource.MIC);
         value.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         value.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         value.setOutputFile(file.getAbsolutePath());
-        int frameRate = Math.max(1,
-                requestedFpsRange == null ? 30 : requestedFpsRange.getUpper());
+        frameRate = Math.max(1, frameRate);
         long suggestedBitrate = (long) size.getWidth() * size.getHeight()
                 * frameRate * 2L;
         value.setVideoEncodingBitRate((int) Math.min(100_000_000L,
