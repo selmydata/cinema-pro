@@ -18,6 +18,7 @@ import com.sonymobile.cinemapro.configuration.parameters.VideoHdr;
 import com.sonymobile.cinemapro.configuration.parameters.VideoSize;
 import com.sonymobile.cinemapro.device.CameraInfo;
 import com.sonymobile.cinemapro.device.CameraParameters;
+import com.sonymobile.cinemapro.device.GenericCamera2Backend;
 import com.sonymobile.cinemapro.setting.SharedPreferencesAccessor;
 import com.sonymobile.cinemapro.util.FpsUtil;
 import java.util.ArrayList;
@@ -39,7 +40,7 @@ import java.util.concurrent.TimeoutException;
 public class PlatformCapability {
     static final String CAMERA_ID_MAIN_BACK = "0";
     static final String CAMERA_ID_MAIN_FRONT = "1";
-    private static int CAPABILITY_VERSION = 1;
+    private static int CAPABILITY_VERSION = 2;
     private static final String FILE_NAME = "com.sonymobile.cinemapro.supported_values.";
     private static final String KEY_VERSION = "capability-version";
     private static final String NAGARA = "taro";
@@ -253,33 +254,9 @@ public class PlatformCapability {
                 }
                 return;
             }
-            String str = platformCapabilityListLoadPlatformCapabilityFromPreferences.PRODUCT_NAME.get();
-            if (str == null) {
-                CamLog.m79e("Product name can't be determined!");
-                synchronized (sPrepareStateLock) {
-                    int i2 = C11681.f289x9cf9d79[sPrepareState.ordinal()];
-                    if (i2 != 1) {
-                        if (i2 == 2 || i2 == 3) {
-                            CamLog.m85w("Preparation of platform capability is finished with Illegal state. state:" + sPrepareState);
-                        }
-                    } else if (countDownLatch == sPrepareLatch) {
-                        sPrepareState = PrepareState.IDLE;
-                    }
-                    countDownLatch.countDown();
-                    onPlatformCapabilityPreparedCallback.onPrepared();
-                    if (CamLog.DEBUG) {
-                        CamLog.m77d("prepare: request preparing parameters");
-                    }
-                    sPreparingTaskFuture = sPrepareTaskExecutor.schedule(new PrepareParametersTask(), PREPARING_START_DELAY, TimeUnit.MILLISECONDS);
-                }
-                return;
-            }
-            if (ProductsSensorMap.PRODUCT_NAME_UNKNOWN.equals(str)) {
-                CamLog.m79e("Product name: Unknown");
-            }
-            for (Map.Entry<CameraInfo.CameraId, CameraInfo> entry : ProductsSensorMap.get(str).entrySet()) {
-                sAvailableCameraIdsMap.put(entry.getKey(), entry.getValue().getDeviceId());
-            }
+            sAvailableCameraIdsMap.clear();
+            sAvailableCameraIdsMap.putAll(
+                GenericCamera2Backend.discoverCameraIds(cameraManager));
             Map<CameraInfo.CameraId, String> map2 = sAvailableCameraIdsMap;
             if (map2.isEmpty()) {
                 CamLog.m79e("Camera list could not be retrieved from camera device.");
@@ -309,24 +286,8 @@ public class PlatformCapability {
                     z2 = true;
                 }
                 if (cameraCapabilityListLoadCameraCapabilityFromPreferences == null) {
-                    CamLog.m79e("Platform capability could not load cameraCapabilityList for camera:" + cameraId.name());
-                    synchronized (sPrepareStateLock) {
-                        int i4 = C11681.f289x9cf9d79[sPrepareState.ordinal()];
-                        if (i4 != 1) {
-                            if (i4 == 2 || i4 == 3) {
-                                CamLog.m85w("Preparation of platform capability is finished with Illegal state. state:" + sPrepareState);
-                            }
-                        } else if (countDownLatch == sPrepareLatch) {
-                            sPrepareState = PrepareState.IDLE;
-                        }
-                        countDownLatch.countDown();
-                        onPlatformCapabilityPreparedCallback.onPrepared();
-                        if (CamLog.DEBUG) {
-                            CamLog.m77d("prepare: request preparing parameters");
-                        }
-                        sPreparingTaskFuture = sPrepareTaskExecutor.schedule(new PrepareParametersTask(), PREPARING_START_DELAY, TimeUnit.MILLISECONDS);
-                    }
-                    return;
+                    CamLog.m79e("Skipping camera with incomplete Camera2 capabilities: " + cameraId.name());
+                    continue;
                 }
                 map.put(cameraId, cameraCapabilityListLoadCameraCapabilityFromPreferences);
             }
@@ -469,7 +430,7 @@ public class PlatformCapability {
             }
             CamLog.m79e("Mandatory capabilities could not be retrieved. fps-range is empty:" + zIsEmpty + " preview-size is empty:" + zIsEmpty2);
             return null;
-        } catch (CameraAccessException e) {
+        } catch (CameraAccessException | RuntimeException e) {
             CamLog.m78e("Fail to load capabilities from device.", e);
             return null;
         }
@@ -573,7 +534,11 @@ public class PlatformCapability {
     }
 
     public static boolean isAwbAbGmCompensationFloatSupported(CameraInfo.CameraId cameraId) {
-        return ((Float) getList(cameraId).AWB_AB_FLOAT_RANGE.get().getUpper()).floatValue() > ((Float) getList(cameraId).AWB_AB_FLOAT_RANGE.get().getLower()).floatValue() && ((Float) getList(cameraId).AWB_GM_FLOAT_RANGE.get().getUpper()).floatValue() > ((Float) getList(cameraId).AWB_GM_FLOAT_RANGE.get().getLower()).floatValue();
+        Range<Float> abRange = getList(cameraId).AWB_AB_FLOAT_RANGE.get();
+        Range<Float> gmRange = getList(cameraId).AWB_GM_FLOAT_RANGE.get();
+        return abRange != null && gmRange != null
+            && abRange.getUpper().floatValue() > abRange.getLower().floatValue()
+            && gmRange.getUpper().floatValue() > gmRange.getLower().floatValue();
     }
 
     public static boolean isWbTemperatureSupported(CameraInfo.CameraId cameraId) {

@@ -69,43 +69,7 @@ public class PlatformCapabilityList {
     }
 
     private String getProductName(Context context) {
-        CameraManager cameraManager = (CameraManager) context.getSystemService(CameraManager.class);
-        String[] strArr = new String[0];
-        if (cameraManager == null) {
-            CamLog.m79e("Application failed to get CameraManager.");
-            return ProductsSensorMap.PRODUCT_NAME_UNKNOWN;
-        }
-        try {
-            String[] cameraIdList = cameraManager.getCameraIdList();
-            ArrayList arrayList = new ArrayList();
-            try {
-                for (String str : cameraIdList) {
-                    CameraStaticParameters cameraStaticParameters = new CameraStaticParameters(cameraManager.getCameraCharacteristics(str));
-                    if (cameraStaticParameters.getLensFacing() != 2) {
-                        String sensorName = cameraStaticParameters.getSensorName();
-                        CamLog.m77d("sensorInfoList: sensorName " + sensorName);
-                        CamLog.m77d("sensorInfoList: id " + str);
-                        arrayList.add(new Pair(sensorName, str));
-                    }
-                }
-                for (Map.Entry<String, Map<CameraInfo.CameraId, CameraInfo>> entry : ProductsSensorMap.getAll().entrySet()) {
-                    if (!entry.getKey().equals(ProductsSensorMap.PRODUCT_NAME_UNKNOWN)) {
-                        for (Map.Entry<CameraInfo.CameraId, CameraInfo> entry2 : entry.getValue().entrySet()) {
-                            if (!arrayList.contains(new Pair(entry2.getValue().getSensorName(), entry2.getValue().getDeviceId()))) {
-                            }
-                        }
-                        return entry.getKey();
-                    }
-                }
-                return ProductsSensorMap.PRODUCT_NAME_UNKNOWN;
-            } catch (CameraAccessException e) {
-                CamLog.m78e("Fail to get characteristics for the specific camera id.", e);
-                return ProductsSensorMap.PRODUCT_NAME_UNKNOWN;
-            }
-        } catch (CameraAccessException e2) {
-            CamLog.m78e("Application failed to get Camera IDs from Manager.", e2);
-            return ProductsSensorMap.PRODUCT_NAME_UNKNOWN;
-        }
+        return "Generic Camera2";
     }
 
     private boolean isExternalCameraSupported(Context context) {
@@ -117,40 +81,10 @@ public class PlatformCapabilityList {
     }
 
     private boolean isWindNoiseReduceSupported() {
-        String parameters = ((AudioManager) CinemaProApplication.getContext().getSystemService("audio")).getParameters(WIND_NR_SUPPORT_KEY);
-        if (parameters == null) {
-            return false;
-        }
-        String[] strArrSplit = parameters.split("=");
-        return strArrSplit.length == 2 && strArrSplit[1].equals("1");
+        return false;
     }
 
     private boolean isRearMicSupported() {
-        String parameters;
-        AudioManager audioManager = (AudioManager) CinemaProApplication.getContext().getSystemService("audio");
-        String parameters2 = audioManager.getParameters(THIRD_MIC_CAPABILITY_VER_KEY);
-        if (parameters2 == null) {
-            return false;
-        }
-        String[] strArrSplit = parameters2.split("=");
-        if (strArrSplit.length != 2) {
-            return false;
-        }
-        if ("1".equals(strArrSplit[1])) {
-            for (AudioDeviceInfo audioDeviceInfo : audioManager.getDevices(1)) {
-                if (audioDeviceInfo.getType() == 15 && REAR_MIC_ADDRESS.equals(audioDeviceInfo.getAddress())) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        if (!"2".equals(strArrSplit[1]) || (parameters = audioManager.getParameters(THIRD_MIC_ATTACHED)) == null) {
-            return false;
-        }
-        String[] strArrSplit2 = parameters.split("=");
-        if (strArrSplit2.length != 2) {
-            return false;
-        }
-        return strArrSplit2[1].equals("1");
+        return false;
     }
 }

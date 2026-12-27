@@ -138,8 +138,13 @@ final class CameraStaticParameters {
     }
 
     public boolean isManualFocusSupported() {
-        for (int i : (int[]) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)) {
-            if (i == 0 && getMacroValueForManualFocus() > 0.0f) {
+        int[] modes = (int[]) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+        if (modes == null) {
+            return false;
+        }
+        for (int mode : modes) {
+            if (mode == 0 && getMacroValueForManualFocus() > 0.0f) {
                 return true;
             }
         }
@@ -148,27 +153,28 @@ final class CameraStaticParameters {
 
     public List<String> getSupportedFocusModes() {
         ArrayList arrayList = new ArrayList();
-        for (int i : (int[]) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)) {
-            if (i != 0) {
-                if (i == 1) {
+        int[] modes = (int[]) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+        if (modes != null) {
+            for (int mode : modes) {
+                if (mode == 1) {
                     arrayList.add("auto");
-                } else if (i == 3) {
+                } else if (mode == 3) {
                     arrayList.add(CameraParameters.FOCUS_MODE_CONTINUOUS_VIDEO);
-                } else if (i == 4) {
+                } else if (mode == 4) {
                     arrayList.add(CameraParameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+                } else if (mode == 0) {
+                    if (getMacroValueForManualFocus() == 0.0f) {
+                        arrayList.add(CameraParameters.FOCUS_MODE_FIXED);
+                    } else {
+                        arrayList.add(CameraParameters.FOCUS_MODE_MANUAL);
+                        arrayList.add(CameraParameters.FOCUS_MODE_INFINITY);
+                    }
                 }
-            } else if (getMacroValueForManualFocus() == 0.0f) {
-                arrayList.add(CameraParameters.FOCUS_MODE_FIXED);
-            } else {
-                arrayList.add(CameraParameters.FOCUS_MODE_MANUAL);
-                arrayList.add(CameraParameters.FOCUS_MODE_INFINITY);
             }
         }
-        if (arrayList.size() == 0) {
+        if (arrayList.isEmpty()) {
             arrayList.add(CameraParameters.FOCUS_MODE_FIXED);
-        }
-        if (CamLog.VERBOSE) {
-            CamLog.m77d("getSupportedFocusModes() : " + arrayList);
         }
         return arrayList;
     }
@@ -208,15 +214,21 @@ final class CameraStaticParameters {
     }
 
     public int getMaxExposureCompensation() {
-        return ((Integer) ((Range) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)).getUpper()).intValue();
+        Range range = (Range) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+        return range == null ? 0 : ((Integer) range.getUpper()).intValue();
     }
 
     public int getMinExposureCompensation() {
-        return ((Integer) ((Range) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)).getLower()).intValue();
+        Range range = (Range) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+        return range == null ? 0 : ((Integer) range.getLower()).intValue();
     }
 
     public float getExposureCompensationStep() {
-        return ((Rational) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)).floatValue();
+        Rational step = (Rational) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP);
+        return step == null ? 1.0f : step.floatValue();
     }
 
     public List<String> getSupportedAeModes() {
@@ -295,22 +307,33 @@ final class CameraStaticParameters {
 
     public List<String> getSupportedWhiteBalance() {
         ArrayList arrayList = new ArrayList();
-        for (int i : (int[]) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)) {
-            arrayList.add(CameraParameterConverter.AwbMode.getApi1Value(i));
+        int[] modes = (int[]) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES);
+        if (modes != null) {
+            for (int mode : modes) {
+                String value = CameraParameterConverter.AwbMode.getApi1Value(mode);
+                if (value != null) {
+                    arrayList.add(value);
+                }
+            }
         }
-        int[] iArr = (int[]) tryGetCharacteristics(SomcCameraCharacteristicsKeys.SONYMOBILE_CONTROL_WB_AVAILABLE_MODES);
-        if (iArr != null) {
-            for (int i2 : iArr) {
-                if (i2 == 1) {
+        int[] vendorModes = (int[]) tryGetCharacteristics(
+            SomcCameraCharacteristicsKeys.SONYMOBILE_CONTROL_WB_AVAILABLE_MODES);
+        if (vendorModes != null) {
+            for (int mode : vendorModes) {
+                if (mode == 1) {
                     arrayList.add(CameraParameters.WHITE_BALANCE_CUSTOM1);
                     arrayList.add(CameraParameters.WHITE_BALANCE_CUSTOM2);
                     arrayList.add(CameraParameters.WHITE_BALANCE_CUSTOM3);
-                } else if (i2 == 2) {
+                } else if (mode == 2) {
                     arrayList.add(CameraParameters.WHITE_BALANCE_TEMPERATURE1);
                     arrayList.add(CameraParameters.WHITE_BALANCE_TEMPERATURE2);
                     arrayList.add(CameraParameters.WHITE_BALANCE_TEMPERATURE3);
                 }
             }
+        }
+        if (arrayList.isEmpty()) {
+            arrayList.add("auto");
         }
         return arrayList;
     }
@@ -418,7 +441,9 @@ final class CameraStaticParameters {
     }
 
     public float getMaxZoomRatio() {
-        return ((Float) this.mCharacteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)).floatValue();
+        Float ratio = (Float) tryGetCharacteristics(
+            CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
+        return ratio == null || ratio.floatValue() < 1.0f ? 1.0f : ratio.floatValue();
     }
 
     public float getWideZoomTargetRatio() {
@@ -555,12 +580,15 @@ final class CameraStaticParameters {
     }
 
     public int getMaxNumDetectedFaces() {
-        return ((Integer) this.mCharacteristics.get(CameraCharacteristics.STATISTICS_INFO_MAX_FACE_COUNT)).intValue();
+        Integer count = (Integer) tryGetCharacteristics(
+            CameraCharacteristics.STATISTICS_INFO_MAX_FACE_COUNT);
+        return count == null ? 0 : count.intValue();
     }
 
     public boolean isFaceDetectionAvailable() {
-        int[] iArr = (int[]) this.mCharacteristics.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES);
-        return iArr != null && iArr.length > 1 && getMaxNumDetectedFaces() > 0;
+        int[] modes = (int[]) tryGetCharacteristics(
+            CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES);
+        return modes != null && modes.length > 1 && getMaxNumDetectedFaces() > 0;
     }
 
     public boolean isSmileDetectionAvailable() {
@@ -612,30 +640,32 @@ final class CameraStaticParameters {
     }
 
     public List<Rect> getSupportedPreviewSizes() {
-        Size[] outputSizes = this.mStreamConfigurationMap.getOutputSizes(SurfaceHolder.class);
         ArrayList arrayList = new ArrayList();
+        if (this.mStreamConfigurationMap == null) {
+            return arrayList;
+        }
+        Size[] outputSizes = this.mStreamConfigurationMap.getOutputSizes(SurfaceHolder.class);
         if (outputSizes == null) {
             return arrayList;
         }
         for (Size size : outputSizes) {
             arrayList.add(new Rect(0, 0, size.getWidth(), size.getHeight()));
-            if (CamLog.VERBOSE) {
-                CamLog.m77d("getSupportedPreviewSizes() : size:  " + size.getWidth() + SharedPrefsTranslator.CONNECTOR_CROSS + size.getHeight());
-            }
-        }
-        if (CamLog.VERBOSE) {
-            CamLog.m77d("getSupportedPreviewSizes() : " + arrayList);
         }
         return arrayList;
     }
 
     public List<int[]> getSupportedPreviewFpsRange() {
         ArrayList arrayList = new ArrayList();
-        for (Range range : (Range[]) this.mCharacteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)) {
-            arrayList.add(new int[]{((Integer) range.getLower()).intValue(), ((Integer) range.getUpper()).intValue()});
+        Range[] ranges = (Range[]) tryGetCharacteristics(
+            CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        if (ranges == null) {
+            return arrayList;
         }
-        if (CamLog.VERBOSE) {
-            CamLog.m77d("getSupportedPreviewFpsRange() : " + arrayList);
+        for (Range range : ranges) {
+            arrayList.add(new int[] {
+                ((Integer) range.getLower()).intValue(),
+                ((Integer) range.getUpper()).intValue()
+            });
         }
         return arrayList;
     }
@@ -673,13 +703,13 @@ final class CameraStaticParameters {
 
     public List<Float> getSupportedAndroidFocalLength() {
         ArrayList arrayList = new ArrayList();
-        float[] fArr = (float[]) this.mCharacteristics.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
-        if (fArr != null) {
-            if (CamLog.VERBOSE) {
-                CamLog.m77d("focalLength: " + Arrays.toString(fArr));
-            }
-            for (float f : fArr) {
-                arrayList.add(Float.valueOf(f));
+        float[] focalLengths = (float[]) tryGetCharacteristics(
+            CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        if (focalLengths != null) {
+            for (float focalLength : focalLengths) {
+                if (focalLength > 0.0f) {
+                    arrayList.add(Float.valueOf(focalLength));
+                }
             }
         }
         Collections.sort(arrayList);
@@ -696,11 +726,9 @@ final class CameraStaticParameters {
     }
 
     public int getLensFacing() {
-        int iIntValue = ((Integer) this.mCharacteristics.get(CameraCharacteristics.LENS_FACING)).intValue();
-        if (CamLog.VERBOSE) {
-            CamLog.m77d("getLensFacing() : " + iIntValue);
-        }
-        return iIntValue;
+        Integer facing = (Integer) tryGetCharacteristics(
+            CameraCharacteristics.LENS_FACING);
+        return facing == null ? CameraCharacteristics.LENS_FACING_BACK : facing.intValue();
     }
 
     public String getSensorName() {
@@ -836,13 +864,23 @@ final class CameraStaticParameters {
 
     public List<HighSpeedVideoConfiguration> getHighSpeedVideoConfiguration() {
         ArrayList arrayList = new ArrayList();
-        for (Size size : this.mStreamConfigurationMap.getHighSpeedVideoSizes()) {
-            for (Range<Integer> range : this.mStreamConfigurationMap.getHighSpeedVideoFpsRangesFor(size)) {
-                HighSpeedVideoConfiguration highSpeedVideoConfiguration = new HighSpeedVideoConfiguration(size.getWidth(), size.getHeight(), ((Integer) range.getLower()).intValue(), ((Integer) range.getUpper()).intValue());
-                arrayList.add(highSpeedVideoConfiguration);
-                if (CamLog.VERBOSE) {
-                    CamLog.m77d("getHighSpeedVideoConfiguration() : (width, height, fps_min, fps_max) = " + highSpeedVideoConfiguration);
-                }
+        if (this.mStreamConfigurationMap == null) {
+            return arrayList;
+        }
+        Size[] sizes = this.mStreamConfigurationMap.getHighSpeedVideoSizes();
+        if (sizes == null) {
+            return arrayList;
+        }
+        for (Size size : sizes) {
+            Range<Integer>[] ranges =
+                this.mStreamConfigurationMap.getHighSpeedVideoFpsRangesFor(size);
+            if (ranges == null) {
+                continue;
+            }
+            for (Range<Integer> range : ranges) {
+                arrayList.add(new HighSpeedVideoConfiguration(
+                    size.getWidth(), size.getHeight(),
+                    range.getLower().intValue(), range.getUpper().intValue()));
             }
         }
         return arrayList;
@@ -953,13 +991,19 @@ final class CameraStaticParameters {
     }
 
     public List<MinimumDurationConfiguration> getMinimumFrameDuration() {
-        Size[] outputSizes = this.mStreamConfigurationMap.getOutputSizes(MediaRecorder.class);
         ArrayList arrayList = new ArrayList();
+        if (this.mStreamConfigurationMap == null) {
+            return arrayList;
+        }
+        Size[] outputSizes = this.mStreamConfigurationMap.getOutputSizes(MediaRecorder.class);
         if (outputSizes == null) {
             return arrayList;
         }
         for (Size size : outputSizes) {
-            arrayList.add(new MinimumDurationConfiguration(size.getWidth(), size.getHeight(), this.mStreamConfigurationMap.getOutputMinFrameDuration(MediaRecorder.class, size)));
+            arrayList.add(new MinimumDurationConfiguration(
+                size.getWidth(), size.getHeight(),
+                this.mStreamConfigurationMap.getOutputMinFrameDuration(
+                    MediaRecorder.class, size)));
         }
         return arrayList;
     }

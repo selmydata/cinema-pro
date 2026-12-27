@@ -14,12 +14,9 @@
     <uses-permission android:maxSdkVersion="32" android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-    <uses-permission android:name="com.sonymobile.permission.CAMERA_ADDON"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
-    <uses-permission android:name="com.sonymobile.permission.SOMC_CAMERA"/>
-    <uses-permission android:name="com.sonymobile.permission.CAMERA_STATUS_PROVIDER"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-feature android:name="android.hardware.camera"/>
     <supports-screens android:largeScreens="true" android:normalScreens="true" android:smallScreens="true" android:xlargeScreens="true"/>
@@ -54,7 +51,7 @@
         </activity>
         <service android:exported="false" android:foregroundServiceType="camera" android:minSdkVersion="34" android:name="com.sonymobile.cinemapro.service.SavingService"/>
         <uses-library android:name="com.sonyericsson.idd" android:required="false"/>
-        <uses-library android:name="com.sony.device" android:required="true"/>
+        <uses-library android:name="com.sony.device" android:required="false"/>
         <activity android:configChanges="fontScale|keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:name="com.sonyericsson.album.video.player.PlayerActivity" android:resizeableActivity="false" android:screenOrientation="behind" android:theme="@style/Theme.Light.Player" android:windowSoftInputMode="adjustPan">
             <intent-filter>
                 <action android:name="com.google.android.apps.photos.OEM_VIEW"/>

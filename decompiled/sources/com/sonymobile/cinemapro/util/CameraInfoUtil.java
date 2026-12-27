@@ -1,5 +1,9 @@
 package com.sonymobile.cinemapro.util;
 
+import com.sonymobile.cinemapro.C1007R;
+import com.sonymobile.cinemapro.CinemaProApplication;
+import com.sonymobile.cinemapro.device.GenericCamera2Backend;
+
 import android.util.Range;
 import com.sonymobile.cinemapro.configuration.parameters.CapturingMode;
 import com.sonymobile.cinemapro.device.CameraInfo;
@@ -118,58 +122,107 @@ public final class CameraInfoUtil {
         return null;
     }
 
+    private static int getGenericFocalLengthResourceId(float focalLength35mm) {
+        if (Float.isNaN(focalLength35mm) || focalLength35mm <= 0.0f) {
+            return C1007R.string.cinema_rec_1st_value_lens_24mm_txt;
+        }
+        float[] values = {16.0f, 24.0f, 26.0f, 48.0f, 50.0f, 52.0f, 60.0f, 70.0f, 100.0f};
+        int[] resources = {
+            C1007R.string.cinema_rec_1st_value_lens_16mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_24mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_26mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_48mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_50mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_52mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_60mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_70mm_txt,
+            C1007R.string.cinema_rec_1st_value_lens_85_125mm_txt
+        };
+        int best = 0;
+        float difference = Math.abs(focalLength35mm - values[0]);
+        for (int i = 1; i < values.length; i++) {
+            float candidateDifference = Math.abs(focalLength35mm - values[i]);
+            if (candidateDifference < difference) {
+                best = i;
+                difference = candidateDifference;
+            }
+        }
+        return resources[best];
+    }
+
     private final Map<CapturingMode, SensorInfo> getCameraInfo() {
-        float fFloatValue;
         if (INFO_LIST.size() == 0) {
-            CameraInfo.CameraId[] cameraIdArrValues = CameraInfo.CameraId.values();
-            int length = cameraIdArrValues.length;
-            int i = 0;
-            int i2 = 0;
-            int i3 = 0;
-            while (i2 < length) {
-                CameraInfo.CameraId cameraId = cameraIdArrValues[i2];
-                if (cameraId != CameraInfo.CameraId.EXTERNAL) {
-                    if (PlatformCapability.isCameraIdSupported(cameraId)) {
-                        List<Float> supportedFocalLength = PlatformCapability.getSupportedFocalLength(cameraId);
-                        Range<Float> hybridZoomRatioRange = PlatformCapability.getHybridZoomRatioRange(cameraId);
-                        String sensorName = PlatformCapability.getSensorName(cameraId);
-                        Intrinsics.checkNotNullExpressionValue(sensorName, "getSensorName(...)");
-                        List<CameraSensorInfo.Info> info = CameraSensorInfo.getInfo(sensorName);
-                        Intrinsics.checkNotNull(info);
-                        int size = info.size();
-                        int i4 = i;
-                        while (i4 < size) {
-                            CameraSensorInfo.Info info2 = info.get(i4);
-                            if (PlatformCapability.isHybridZoomSupported(cameraId)) {
-                                Float f = supportedFocalLength.get(i);
-                                Intrinsics.checkNotNullExpressionValue(f, "get(...)");
-                                fFloatValue = f.floatValue();
-                            } else {
-                                if (i4 >= supportedFocalLength.size()) {
-                                    break;
-                                }
-                                Float f2 = supportedFocalLength.get(i4);
-                                Intrinsics.checkNotNullExpressionValue(f2, "get(...)");
-                                fFloatValue = f2.floatValue();
-                            }
-                            INFO_LIST.put(CapturingMode.values()[i3], new SensorInfo(cameraId, fFloatValue, Integer.valueOf(info2.getFocalLengthResId()), Integer.valueOf(info2.getLensResId()), info2.getApertures(), Integer.valueOf(info2.getMinFocalLength()), Integer.valueOf(info2.getMaxFocalLength()), Integer.valueOf(info2.getPriorityNum()), Integer.valueOf(info2.getMinFocalLength()).equals(Integer.valueOf((int) (((Number) hybridZoomRatioRange.getLower()).floatValue() * info.get(i).getMinFocalLength())))));
-                            i3++;
-                            i4++;
-                            cameraIdArrValues = cameraIdArrValues;
-                            length = length;
-                            size = size;
-                            info = info;
-                            supportedFocalLength = supportedFocalLength;
-                            i = 0;
-                        }
-                    } else {
-                        i3++;
-                    }
+            int modeIndex = 0;
+            for (CameraInfo.CameraId cameraId : CameraInfo.CameraId.values()) {
+                if (cameraId == CameraInfo.CameraId.EXTERNAL) {
+                    continue;
                 }
-                i2++;
-                cameraIdArrValues = cameraIdArrValues;
-                length = length;
-                i = 0;
+                if (modeIndex >= CapturingMode.values().length) {
+                    break;
+                }
+                if (!PlatformCapability.isCameraIdSupported(cameraId)) {
+                    modeIndex++;
+                    continue;
+                }
+
+                List<Float> supportedFocalLength =
+                    PlatformCapability.getSupportedFocalLength(cameraId);
+                if (supportedFocalLength == null || supportedFocalLength.isEmpty()) {
+                    modeIndex++;
+                    continue;
+                }
+
+                String sensorName = PlatformCapability.getSensorName(cameraId);
+                List<CameraSensorInfo.Info> info = CameraSensorInfo.getInfo(sensorName);
+                boolean hybridZoom = PlatformCapability.isHybridZoomSupported(cameraId);
+                if (info == null || info.isEmpty()) {
+                    List<Float> apertures = PlatformCapability.getSupportedApertures(cameraId);
+                    if (apertures == null) {
+                        apertures = new java.util.ArrayList<>();
+                    }
+                    ArrayList<CameraSensorInfo.Info> genericInfo = new ArrayList<>();
+                    for (Float rawFocalLength : supportedFocalLength) {
+                        float equivalent = GenericCamera2Backend.get35mmEquivalentFocalLength(
+                            CinemaProApplication.getContext(),
+                            cameraId.getCameraDeviceId(),
+                            rawFocalLength.floatValue());
+                        int label = getGenericFocalLengthResourceId(equivalent);
+                        int displayValue = Math.round(
+                            Float.isNaN(equivalent) ? rawFocalLength.floatValue() : equivalent);
+                        genericInfo.add(new CameraSensorInfo.Info(
+                            label, label, apertures, displayValue, displayValue, modeIndex));
+                    }
+                    info = genericInfo;
+                }
+
+                Range<Float> hybridRange =
+                    PlatformCapability.getHybridZoomRatioRange(cameraId);
+                for (int i = 0; i < info.size() && modeIndex < CapturingMode.values().length; i++) {
+                    int focalIndex = hybridZoom ? 0 : i;
+                    if (focalIndex >= supportedFocalLength.size()) {
+                        break;
+                    }
+                    CameraSensorInfo.Info lensInfo = info.get(i);
+                    float focalLength = supportedFocalLength.get(focalIndex).floatValue();
+                    boolean modeUsesHybridZoom = hybridZoom && hybridRange != null
+                        && lensInfo.getMinFocalLength() == Math.round(
+                            hybridRange.getLower().floatValue() * lensInfo.getMinFocalLength());
+                    INFO_LIST.put(CapturingMode.values()[modeIndex],
+                        new SensorInfo(
+                            cameraId,
+                            focalLength,
+                            Integer.valueOf(lensInfo.getFocalLengthResId()),
+                            Integer.valueOf(lensInfo.getLensResId()),
+                            lensInfo.getApertures(),
+                            Integer.valueOf(lensInfo.getMinFocalLength()),
+                            Integer.valueOf(lensInfo.getMaxFocalLength()),
+                            Integer.valueOf(lensInfo.getPriorityNum()),
+                            modeUsesHybridZoom));
+                    modeIndex++;
+                }
+                if (info.isEmpty()) {
+                    modeIndex++;
+                }
             }
         }
         return INFO_LIST;
