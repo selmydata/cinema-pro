@@ -5,6 +5,7 @@ import android.graphics.SurfaceTexture;
 import android.graphics.Rect;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
@@ -53,6 +54,7 @@ final class Camera2PreviewController implements AutoCloseable {
     private volatile TextureView activeView;
     private volatile Listener activeListener;
     private volatile Size requestedPreviewSize;
+    private volatile Size highSpeedPreviewSize;
 
     private volatile int awbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
     private volatile int tonemapMode = CaptureRequest.TONEMAP_MODE_FAST;
@@ -88,8 +90,10 @@ final class Camera2PreviewController implements AutoCloseable {
                 CameraCharacteristics c = manager.getCameraCharacteristics(lens.parentId);
                 android.hardware.camera2.params.StreamConfigurationMap map =
                         c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size desiredSize = highSpeedPreviewSize != null
+                        ? highSpeedPreviewSize : requestedPreviewSize;
                 Size size = chooseSize(map == null
-                        ? null : map.getOutputSizes(SurfaceTexture.class), requestedPreviewSize);
+                        ? null : map.getOutputSizes(SurfaceTexture.class), desiredSize);
                 if (size == null) {
                     error(listener, "No compatible SurfaceTexture output size");
                     return;
@@ -134,10 +138,21 @@ final class Camera2PreviewController implements AutoCloseable {
                 }
                 session = configured;
                 try {
-                    previewRequest = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                    boolean highSpeed = highSpeedPreviewSize != null
+                            && configured instanceof CameraConstrainedHighSpeedCaptureSession;
+                    previewRequest = camera.createCaptureRequest(highSpeed
+                            ? CameraDevice.TEMPLATE_RECORD : CameraDevice.TEMPLATE_PREVIEW);
                     previewRequest.addTarget(surface);
                     applyRequestValues(previewRequest);
-                    configured.setRepeatingRequest(previewRequest.build(), null, worker);
+                    if (highSpeed) {
+                        CameraConstrainedHighSpeedCaptureSession highSpeedSession =
+                                (CameraConstrainedHighSpeedCaptureSession) configured;
+                        highSpeedSession.setRepeatingBurst(
+                                highSpeedSession.createHighSpeedRequestList(previewRequest.build()),
+                                null, worker);
+                    } else {
+                        configured.setRepeatingRequest(previewRequest.build(), null, worker);
+                    }
                     main.post(() -> {
                         if (!closed && request == generation) listener.onStarted();
                     });
@@ -159,7 +174,11 @@ final class Camera2PreviewController implements AutoCloseable {
             Integer aeRegions = characteristics.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE);
             maxAfRegions = afRegions == null ? 0 : afRegions;
             maxAeRegions = aeRegions == null ? 0 : aeRegions;
-            if (lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (highSpeedPreviewSize != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    && !lens.physical) {
+                camera.createConstrainedHighSpeedCaptureSession(
+                        Collections.singletonList(surface), callback, worker);
+            } else if (lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 OutputConfiguration output = new OutputConfiguration(surface);
                 output.setPhysicalCameraId(lens.id);
                 Executor executor = command -> worker.post(command);
@@ -349,12 +368,26 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     void setTargetFpsRange(Range<Integer> range) {
+        boolean wasHighSpeed = highSpeedPreviewSize != null;
+        highSpeedPreviewSize = null;
         targetFpsRange = range;
-        updateRepeatingRequest();
+        if (wasHighSpeed) restartPreview(); else updateRepeatingRequest();
+    }
+
+    void setHighSpeedMode(Size size, Range<Integer> range) {
+        highSpeedPreviewSize = size;
+        requestedPreviewSize = size;
+        targetFpsRange = range;
+        restartPreview();
     }
 
     void setPreviewSize(Size size) {
         requestedPreviewSize = size;
+        highSpeedPreviewSize = null;
+        restartPreview();
+    }
+
+    private void restartPreview() {
         Camera2LensDiscovery.LensCandidate lens = activeLens;
         TextureView view = activeView;
         Listener listener = activeListener;
