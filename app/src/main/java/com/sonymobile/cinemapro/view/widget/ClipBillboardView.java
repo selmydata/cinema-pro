@@ -19,6 +19,7 @@ import androidx.core.content.FileProvider;
 import com.selmydata.cinemapro.R;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -84,7 +85,7 @@ public final class ClipBillboardView extends LinearLayout {
         } catch (RuntimeException e) {
             return null;
         } finally {
-            try { retriever.release(); } catch (RuntimeException ignored) {}
+            try { retriever.release(); } catch (IOException | RuntimeException ignored) {}
         }
     }
 
