@@ -24,6 +24,7 @@ final class Camera2Capabilities {
     final Range<Integer>[] fpsRanges;
     final int[] awbModes;
     final int[] afModes;
+    final int[] tonemapModes;
     final float[] apertures;
     final float minimumFocusDistance;
     final Size[] previewSizes;
@@ -37,7 +38,7 @@ final class Camera2Capabilities {
             Range<Long> exposureTimeRange,
             Range<Integer> exposureCompensationRange,
             Range<Integer>[] fpsRanges,
-            int[] awbModes, int[] afModes, float[] apertures,
+            int[] awbModes, int[] afModes, int[] tonemapModes, float[] apertures,
             float minimumFocusDistance, Size[] previewSizes,
             boolean manualSensor, boolean manualPostProcessing,
             boolean opticalStabilization, boolean videoStabilization) {
@@ -48,6 +49,7 @@ final class Camera2Capabilities {
         this.fpsRanges = fpsRanges == null ? new Range[0] : fpsRanges.clone();
         this.awbModes = awbModes == null ? new int[0] : awbModes.clone();
         this.afModes = afModes == null ? new int[0] : afModes.clone();
+        this.tonemapModes = tonemapModes == null ? new int[0] : tonemapModes.clone();
         this.apertures = apertures == null ? new float[0] : apertures.clone();
         this.minimumFocusDistance = minimumFocusDistance;
         this.previewSizes = previewSizes == null ? new Size[0] : previewSizes.clone();
@@ -85,6 +87,7 @@ final class Camera2Capabilities {
                 c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES),
                 c.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES),
                 c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES),
+                c.get(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES),
                 c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES),
                 valueOr(c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE), 0f),
                 sizes, manualSensor, manualPost,
@@ -94,6 +97,7 @@ final class Camera2Capabilities {
 
     boolean supportsAwbMode(int mode) { return contains(awbModes, mode); }
     boolean supportsAfMode(int mode) { return contains(afModes, mode); }
+    boolean supportsTonemapMode(int mode) { return contains(tonemapModes, mode); }
     boolean supportsAperture() { return manualSensor && apertures.length > 1; }
     boolean supportsManualFocus() {
         return minimumFocusDistance > 0f && supportsAfMode(
