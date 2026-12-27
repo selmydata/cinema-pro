@@ -133,6 +133,7 @@ public final class MainActivity extends Activity {
     private Size selectedPreviewSize;
     private boolean started;
     private boolean recording;
+    private boolean recordingStarting;
     private boolean tilesReady;
 
     @Override protected void onCreate(Bundle state) {
@@ -982,6 +983,10 @@ public final class MainActivity extends Activity {
             videoRecorder.stop();
             return;
         }
+        if (recordingStarting) {
+            toast("Camera is preparing the recording session");
+            return;
+        }
         if (selected == null || preview == null || !preview.isAvailable()) {
             toast("Select a validated camera before recording");
             return;
@@ -995,7 +1000,8 @@ public final class MainActivity extends Activity {
     }
 
     private void startVideoRecording() {
-        if (selected == null || videoRecorder == null) return;
+        if (selected == null || videoRecorder == null || recordingStarting || recording) return;
+        recordingStarting = true;
         status.setText("PREPARING RECORDING · CAMERA ID " + selected.id);
         Size recordingSize = selectedPreviewSize;
         Range<Integer> recordingFps = selectedFpsRange;
@@ -1004,6 +1010,7 @@ public final class MainActivity extends Activity {
                 recordingSize, recordingFps, highSpeed,
                 new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
+                recordingStarting = false;
                 recording = true;
                 recordingStartElapsed = SystemClock.elapsedRealtime();
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
@@ -1017,6 +1024,7 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onStopped(File output) {
+                recordingStarting = false;
                 recording = false;
                 uiHandler.removeCallbacks(timecodeRunnable);
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
@@ -1032,6 +1040,7 @@ public final class MainActivity extends Activity {
                 if (audioLevelWidget != null) audioLevelWidget.setAudioLevel(normalized);
             }
             @Override public void onError(String message) {
+                recordingStarting = false;
                 recording = false;
                 uiHandler.removeCallbacks(timecodeRunnable);
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
