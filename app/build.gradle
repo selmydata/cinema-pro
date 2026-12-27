@@ -22,35 +22,18 @@ tasks.register("prepareRecoveredResources", Sync) {
     }
     into(recoveredResourcesDir)
     doLast {
-        // Recovered Sony resources include AndroidX attributes which are
-        // already supplied by transitive runtime AARs (AppCompat, Core,
-        // ConstraintLayout, etc.). Discover those names from the actual
-        // resolved dependencies rather than maintaining a fragile list.
+        // These names were confirmed as duplicate AppCompat/Core declarations
+        // by AAPT2. Keep all other recovered Sony/Material/Preference attrs intact.
         def attrsFile = recoveredResourcesDir.get().file("values/attrs.xml").asFile
         if (attrsFile.exists()) {
-            def dependencyOwnedAttrs = [] as Set
-            configurations.debugRuntimeClasspath.files
-                .findAll { it.name.toLowerCase(Locale.ROOT).endsWith(".aar") }
-                .each { aar ->
-                    zipTree(aar).matching { include "res/values/*.xml" }.files
-                        .each { dependencyAttrsFile ->
-                            def matcher = dependencyAttrsFile.getText("UTF-8") =~ /<attr\s+name=["']([^"']+)["']/
-                            matcher.each { match -> dependencyOwnedAttrs.add(match[1]) }
-                        }
-                }
-
-            // Stable baseline for the known AppCompat/Core version bundled by
-            // the recovered app. The scan above catches additional transitive
-            // attrs as dependencies evolve.
-            dependencyOwnedAttrs.addAll([
+            def dependencyOwnedAttrs = [
                 "navigationMode", "tintMode", "tickMarkTintMode",
                 "autoSizeTextType", "actionBarSize", "buttonTintMode",
                 "fontProviderFetchStrategy", "fontStyle", "showDividers",
                 "alphabeticModifiers", "thumbTintMode", "buttonGravity",
                 "backgroundTintMode", "displayOptions", "fontProviderFetchTimeout",
                 "numericModifiers", "trackTintMode", "showAsAction", "iconTintMode"
-            ])
-
+            ]
             def xml = attrsFile.getText("UTF-8")
             dependencyOwnedAttrs.each { attrName ->
                 def escaped = java.util.regex.Pattern.quote(attrName)
@@ -60,6 +43,7 @@ tasks.register("prepareRecoveredResources", Sync) {
                 xml = xml.replaceAll(pattern, "")
             }
             attrsFile.setText(xml, "UTF-8")
+        }
         }
     }
 }
