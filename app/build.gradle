@@ -44,7 +44,6 @@ tasks.register("prepareRecoveredResources", Sync) {
             }
             attrsFile.setText(xml, "UTF-8")
         }
-        }
     }
 }
 
