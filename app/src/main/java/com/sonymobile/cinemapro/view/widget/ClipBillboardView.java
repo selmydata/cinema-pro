@@ -69,7 +69,7 @@ public final class ClipBillboardView extends LinearLayout {
             ImageView thumbnail = item.findViewById(R.id.thumbnail);
             Bitmap bitmap = extractFrame(file);
             if (bitmap != null) thumbnail.setImageBitmap(bitmap);
-            else thumbnail.setImageResource(R.drawable.cine_rec_thumb_video_icn);
+            else thumbnail.setBackgroundColor(0xFF252525);
             item.setContentDescription(file.getName());
             item.setOnClickListener(v -> openClip(file));
             thumbnails.addView(item);
