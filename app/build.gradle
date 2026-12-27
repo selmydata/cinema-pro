@@ -1,0 +1,50 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.selmydata.cinemapro"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.selmydata.cinemapro"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    signingConfigs {
+        stableDebug {
+            storeFile rootProject.file("ci/debug.keystore")
+            storePassword "cinema-pro-debug"
+            keyAlias "cinema-pro-debug"
+            keyPassword "cinema-pro-debug"
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            signingConfig signingConfigs.stableDebug
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    sourceSets {
+        main {
+            // Consume the recovered Cinema Pro resources and assets directly.
+            res.srcDirs += [rootProject.file("decompiled/resources/res")]
+            assets.srcDirs += [rootProject.file("decompiled/resources/assets")]
+        }
+    }
+
+    testOptions { unitTests.returnDefaultValues = true }
+    lint { abortOnError false }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}
