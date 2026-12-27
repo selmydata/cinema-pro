@@ -73,7 +73,38 @@ final class Camera2PreviewController implements AutoCloseable {
         worker = new Handler(thread.getLooper());
     }
 
+    void resetForLens(int whiteBalanceMode, int autofocusMode,
+                       Range<Integer> defaultFpsRange, Size defaultPreviewSize) {
+        awbMode = whiteBalanceMode;
+        afMode = autofocusMode;
+        tonemapMode = CaptureRequest.TONEMAP_MODE_FAST;
+        exposureCompensation = 0;
+        manualIso = null;
+        manualExposureNs = null;
+        manualFocusDiopters = null;
+        aperture = null;
+        targetFpsRange = defaultFpsRange;
+        requestedPreviewSize = defaultPreviewSize;
+        highSpeedPreviewSize = null;
+        zoomRatio = 1f;
+    }
+
     void start(Camera2LensDiscovery.LensCandidate lens, TextureView view, Listener listener) {
+        Camera2LensDiscovery.LensCandidate previous = activeLens;
+        if (previous != null && (!previous.id.equals(lens.id)
+                || !previous.parentId.equals(lens.parentId))) {
+            highSpeedPreviewSize = null;
+            requestedPreviewSize = null;
+            targetFpsRange = null;
+            zoomRatio = 1f;
+            manualIso = null;
+            manualExposureNs = null;
+            manualFocusDiopters = null;
+            aperture = null;
+            exposureCompensation = 0;
+            awbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+            afMode = CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
+        }
         activeLens = lens;
         activeView = view;
         activeListener = listener;
