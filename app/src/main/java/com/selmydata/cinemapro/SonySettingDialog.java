@@ -144,30 +144,14 @@ final class SonySettingDialog {
 
         for (int i = 0; i < options.size(); i++) {
             final int index = i;
-            LinearLayout row = new LinearLayout(activity);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(dp(activity, 10), 0, dp(activity, 10), 0);
+            View row = LayoutInflater.from(activity).inflate(
+                    R.layout.list_item_setting_picker, rows, false);
             row.setClickable(true);
             row.setFocusable(true);
             row.setContentDescription(options.get(i));
-
-            ImageView indicator = new ImageView(activity);
-            int indicatorSize = activity.getResources().getDimensionPixelSize(
-                    R.dimen.cinema_pro_setting_indicator_size);
-            LinearLayout.LayoutParams indicatorParams = new LinearLayout.LayoutParams(
-                    indicatorSize, indicatorSize);
-            indicatorParams.setMarginEnd(dp(activity, 6));
-            row.addView(indicator, indicatorParams);
-
-            TextView label = new TextView(activity);
+            ImageView indicator = row.findViewById(R.id.setting_indicator);
+            TextView label = row.findViewById(R.id.setting_item);
             label.setText(options.get(i));
-            label.setTextAppearance(activity, R.style.TextAppearanceCinemaProSettingPickerValue);
-            label.setSingleLine(true);
-            label.setGravity(Gravity.CENTER);
-            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.addView(label, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
             rows.addView(row, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, rowHeight));
@@ -267,7 +251,4 @@ final class SonySettingDialog {
         return Math.max(min, Math.min(max, value));
     }
 
-    private static int dp(Activity activity, int value) {
-        return Math.round(value * activity.getResources().getDisplayMetrics().density);
-    }
 }
