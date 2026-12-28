@@ -153,8 +153,11 @@ public final class StartupSmokeTest {
                 assertNotNull(menu);
                 assertNotNull(menu.findViewById(R.id.open_project_title));
                 assertNotNull(menu.findViewById(R.id.disp_custom));
-                assertNull("Global menu must not use the setting drum",
-                        menu.findViewById(R.id.number_picker));
+                assertEquals(View.GONE, menu.findViewById(R.id.setting_view).getVisibility());
+                View menuContent = menu.findViewById(R.id.custom_content);
+                assertNotNull(menuContent);
+                assertNull("Global menu content must not contain the setting drum",
+                        menuContent.findViewById(R.id.number_picker));
 
                 menu.findViewById(R.id.disp_custom).performClick();
                 View disp = host.findViewWithTag("cinema-pro-disp-custom-overlay");
