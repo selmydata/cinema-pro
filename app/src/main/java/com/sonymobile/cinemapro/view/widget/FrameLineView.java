@@ -85,6 +85,12 @@ public final class FrameLineView extends View {
         fitInside(contentBounds, contentAspectRatio, contentBounds);
         frame.set(contentBounds);
         fitInside(contentBounds, aspectRatio, frame);
+        // Sony expands the stroked frame by half its stroke width, then clips it
+        // to the active picture bounds. Keep the entire edge visible at 16:9.
+        int strokeOutset = (int) Math.ceil(strokeWidth / 2f);
+        if (!frame.isEmpty() && strokeOutset > 0) {
+            frame.inset(-strokeOutset, -strokeOutset);
+        }
 
         innerCircle.reset();
         outerCircle.reset();
@@ -136,7 +142,7 @@ public final class FrameLineView extends View {
     public void setStrokeWidth(int width) {
         strokeWidth = Math.max(1, width);
         paint.setStrokeWidth(strokeWidth);
-        invalidate();
+        rebuildGeometry(getWidth(), getHeight());
     }
 
     /** Sets the guide's width-to-height ratio, e.g. 16f / 9f. */
