@@ -457,6 +457,14 @@ public final class MainActivity extends Activity {
         resolutionTile.setOnClickListener(v -> showResolutionPicker());
         fpsTile.setOnClickListener(v -> showFpsPicker(false));
         tilesReady = true;
+        scrollSettingsPanelToTop();
+    }
+
+    private void scrollSettingsPanelToTop() {
+        if (controlRoot == null) return;
+        ScrollView settingsPanel = controlRoot.findViewById(R.id.right);
+        if (settingsPanel == null) return;
+        settingsPanel.post(() -> settingsPanel.scrollTo(0, 0));
     }
 
     private void bindProjectTiles() {
