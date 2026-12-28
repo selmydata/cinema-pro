@@ -754,7 +754,7 @@ public final class MainActivity extends Activity {
     private void showProjectMenu() {
         List<String> options = Arrays.asList("PROJECT NAME", "RE-SCAN CAMERAS",
                 "RESET CAMERA SETTINGS", "TOGGLE HISTOGRAM", "TOGGLE FRAME GUIDE");
-        SonySettingDialog.show(this, "PROJECT", options, 0, index -> {
+        SonySettingDialog.show(this, "PROJECT", options, 0, true, index -> {
             if (index == 0) editProjectName();
             else if (index == 1) restartDiscovery();
             else if (index == 2) resetCurrentCameraSettings();
