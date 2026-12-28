@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CaptureRequest;
@@ -43,6 +44,8 @@ import com.sonymobile.cinemapro.view.widget.BatteryTextView;
 import com.sonymobile.cinemapro.view.widget.ClipBillboardView;
 import com.sonymobile.cinemapro.view.widget.HistogramView;
 import com.sonymobile.cinemapro.view.widget.MemoryView;
+import com.sonymobile.cinemapro.view.widget.FrameLineView;
+import com.sonymobile.cinemapro.view.widget.GridLineView;
 import com.sonymobile.cinemapro.view.widget.TouchAutoFocusView;
 import com.sonymobile.cinemapro.view.widget.ZoomView;
 
@@ -63,6 +66,12 @@ public final class MainActivity extends Activity {
     private static final String PREF_PROJECT_NAME = "project_name";
 
     private TextureView preview;
+    private FrameLayout surfaceContainer;
+    private TouchAutoFocusView touchFocusView;
+    private int selectedFrameGuideIndex = SonyGlobalMenuDialog.GUIDE_16_9;
+    private static final float[] FRAME_GUIDE_RATIOS = {
+            0f, 2.39f, 16f / 9f, 4f / 3f, 1f
+    };
     private TextView projectNameView;
     private TextView clipValueView;
     private View controlRoot;
@@ -158,30 +167,35 @@ public final class MainActivity extends Activity {
                 recordControlFrame, false);
         recordControlFrame.addView(recordControl);
 
-        FrameLayout surfaceContainer = viewFinder.findViewById(R.id.surface_container);
+        surfaceContainer = viewFinder.findViewById(R.id.surface_container);
         preview = new TextureView(this);
+        preview.setId(R.id.camera_preview_stream);
         surfaceContainer.addView(preview, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER));
 
-        TouchAutoFocusView touchFocus = viewFinder.findViewById(R.id.touch_auto_focus_view);
-        if (touchFocus != null) {
-            touchFocus.setCallback(rect -> {
+        touchFocusView = viewFinder.findViewById(R.id.touch_auto_focus_view);
+        if (touchFocusView != null) {
+            touchFocusView.setCallback(rect -> {
+                if (previewController == null) return;
                 if (rect == null) {
                     previewController.clearFocus();
                 } else {
                     previewController.focusAt(rect.exactCenterX(), rect.exactCenterY(),
-                            touchFocus.getWidth(), touchFocus.getHeight());
+                            touchFocusView.getWidth(), touchFocusView.getHeight());
                 }
             });
-            preview.addOnLayoutChangeListener((v, left, top, right, bottom,
-                                               oldLeft, oldTop, oldRight, oldBottom) ->
-                    touchFocus.setPreviewSize(right - left, bottom - top));
         }
         finderOverlayViews = new ViewFinderOverlayViews(
                 viewFinder.findViewById(R.id.frame_line_view),
                 viewFinder.findViewById(R.id.grid_line_view),
                 viewFinder.findViewById(R.id.histogram_view),
                 viewFinder.findViewById(R.id.zoom_slider_view));
+        if (finderOverlayViews.frame != null) finderOverlayViews.frame.setVisibility(View.VISIBLE);
+        surfaceContainer.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                                    oldLeft, oldTop, oldRight, oldBottom) ->
+                updatePreviewViewport());
+        surfaceContainer.post(this::updatePreviewViewport);
         if (finderOverlayViews.histogram instanceof HistogramView) {
             ((HistogramView) finderOverlayViews.histogram).setPreviewSource(preview);
         }
@@ -224,9 +238,12 @@ public final class MainActivity extends Activity {
         videoRecorder = new Camera2VideoRecorder(this);
         preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
+                updatePreviewViewport();
                 startSelectedPreview();
             }
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int w, int h) {}
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int w, int h) {
+                updatePreviewViewport();
+            }
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) { return true; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {}
         });
@@ -463,6 +480,7 @@ public final class MainActivity extends Activity {
                     : selectedHighSpeedOption.fpsRange.getUpper() + " FPS");
         }
         if (lensTile != null && selected != null) lensTile.setValue("ID " + selected.id);
+        updatePreviewViewport();
     }
 
     private void showResolutionPicker() {
@@ -752,15 +770,22 @@ public final class MainActivity extends Activity {
     }
 
     private void showProjectMenu() {
-        List<String> options = Arrays.asList("PROJECT NAME", "RE-SCAN CAMERAS",
-                "RESET CAMERA SETTINGS", "TOGGLE HISTOGRAM", "TOGGLE FRAME GUIDE");
-        SonySettingDialog.show(this, "PROJECT", options, 0, true, index -> {
-            if (index == 0) editProjectName();
-            else if (index == 1) restartDiscovery();
-            else if (index == 2) resetCurrentCameraSettings();
-            else if (index == 3) toggleHistogram();
-            else toggleFrameGuide();
-        });
+        boolean histogramEnabled = finderOverlayViews != null
+                && finderOverlayViews.histogram != null
+                && finderOverlayViews.histogram.getVisibility() == View.VISIBLE;
+        SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, histogramEnabled,
+                new SonyGlobalMenuDialog.Listener() {
+                    @Override public void onAction(int action) {
+                        if (action == SonyGlobalMenuDialog.ACTION_PROJECT_NAME) editProjectName();
+                        else if (action == SonyGlobalMenuDialog.ACTION_RESCAN_CAMERAS) restartDiscovery();
+                        else if (action == SonyGlobalMenuDialog.ACTION_RESET_SETTINGS) resetCurrentCameraSettings();
+                        else if (action == SonyGlobalMenuDialog.ACTION_TOGGLE_HISTOGRAM) toggleHistogram();
+                    }
+
+                    @Override public void onFrameGuideSelected(int selection) {
+                        applyFrameGuideSelection(selection);
+                    }
+                });
     }
 
     private void toggleHistogram() {
@@ -770,11 +795,84 @@ public final class MainActivity extends Activity {
                         ? View.INVISIBLE : View.VISIBLE);
     }
 
-    private void toggleFrameGuide() {
-        if (finderOverlayViews == null || finderOverlayViews.frame == null) return;
-        finderOverlayViews.frame.setVisibility(
-                finderOverlayViews.frame.getVisibility() == View.VISIBLE
-                        ? View.INVISIBLE : View.VISIBLE);
+    private void applyFrameGuideSelection(int selection) {
+        selectedFrameGuideIndex = Math.max(SonyGlobalMenuDialog.GUIDE_OFF,
+                Math.min(SonyGlobalMenuDialog.GUIDE_1_1, selection));
+        if (finderOverlayViews == null || !(finderOverlayViews.frame instanceof FrameLineView)) return;
+        FrameLineView frame = (FrameLineView) finderOverlayViews.frame;
+        if (selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF) {
+            frame.setVisibility(View.INVISIBLE);
+        } else {
+            frame.setAspectRatio(FRAME_GUIDE_RATIOS[selectedFrameGuideIndex]);
+            frame.setVisibility(View.VISIBLE);
+        }
+    }
+
+    static Rect calculatePreviewViewport(int width, int height, float aspectRatio) {
+        if (width <= 0 || height <= 0 || aspectRatio <= 0f
+                || Float.isNaN(aspectRatio) || Float.isInfinite(aspectRatio)) {
+            return new Rect(0, 0, Math.max(0, width), Math.max(0, height));
+        }
+        int contentWidth = width;
+        int contentHeight = height;
+        if (width / (float) height > aspectRatio) {
+            contentWidth = Math.max(1, Math.round(height * aspectRatio));
+        } else {
+            contentHeight = Math.max(1, Math.round(width / aspectRatio));
+        }
+        int left = (width - contentWidth) / 2;
+        int top = (height - contentHeight) / 2;
+        return new Rect(left, top, left + contentWidth, top + contentHeight);
+    }
+
+    private void updatePreviewViewport() {
+        if (surfaceContainer == null || preview == null) return;
+        int width = surfaceContainer.getWidth();
+        int height = surfaceContainer.getHeight();
+        if (width <= 0 || height <= 0) return;
+        float aspect = selectedPreviewSize == null ? 16f / 9f
+                : selectedPreviewSize.getWidth() / (float) selectedPreviewSize.getHeight();
+        Rect viewport = calculatePreviewViewport(width, height, aspect);
+
+        ViewGroup.LayoutParams rawPreviewParams = preview.getLayoutParams();
+        if (rawPreviewParams instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawPreviewParams;
+            if (params.width != viewport.width() || params.height != viewport.height()
+                    || params.gravity != Gravity.CENTER) {
+                params.width = viewport.width();
+                params.height = viewport.height();
+                params.gravity = Gravity.CENTER;
+                preview.setLayoutParams(params);
+            }
+        }
+
+        if (touchFocusView != null) {
+            ViewGroup.LayoutParams rawFocusParams = touchFocusView.getLayoutParams();
+            if (rawFocusParams instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawFocusParams;
+                if (params.width != viewport.width() || params.height != viewport.height()
+                        || params.gravity != Gravity.CENTER) {
+                    params.width = viewport.width();
+                    params.height = viewport.height();
+                    params.gravity = Gravity.CENTER;
+                    touchFocusView.setLayoutParams(params);
+                }
+            }
+            touchFocusView.setPreviewSize(viewport.width(), viewport.height());
+        }
+
+        if (finderOverlayViews != null) {
+            if (finderOverlayViews.frame instanceof FrameLineView) {
+                ((FrameLineView) finderOverlayViews.frame).setContentAspectRatio(aspect);
+                if (selectedFrameGuideIndex != SonyGlobalMenuDialog.GUIDE_OFF) {
+                    ((FrameLineView) finderOverlayViews.frame).setAspectRatio(
+                            FRAME_GUIDE_RATIOS[selectedFrameGuideIndex]);
+                }
+            }
+            if (finderOverlayViews.grid instanceof GridLineView) {
+                ((GridLineView) finderOverlayViews.grid).setAspectRatio(aspect);
+            }
+        }
     }
 
     private void editProjectName() {
@@ -971,6 +1069,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startSelectedPreview() {
+        updatePreviewViewport();
         if (selected == null || preview == null || !preview.isAvailable()) return;
         previewController.start(selected, preview, new Camera2PreviewController.Listener() {
             @Override public void onStarted() {
