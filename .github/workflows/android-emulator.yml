@@ -2,7 +2,7 @@ name: Android Emulator Tests
 
 on:
   push:
-    branches: [main, "bootstrap/**", "feature/**", "backend/**"]
+    branches: [main, "bootstrap/**", "feature/**", "backend/**", "rebuild/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
