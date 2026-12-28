@@ -238,11 +238,10 @@ final class SonySettingDialog {
 
         // Dismiss by touching outside the right-hand picker pane.
         View left = overlay.findViewById(R.id.left);
-        View centre = overlay.findViewById(R.id.center);
         View bottom = overlay.findViewById(R.id.bottom);
         View viewfinder = overlay.findViewById(R.id.view_finder_area);
         if (left != null) left.setOnClickListener(dismiss);
-        if (centre != null) centre.setOnClickListener(dismiss);
+        overlay.setOnClickListener(dismiss);
         if (bottom != null) bottom.setOnClickListener(dismiss);
         if (viewfinder != null) viewfinder.setOnClickListener(dismiss);
 
