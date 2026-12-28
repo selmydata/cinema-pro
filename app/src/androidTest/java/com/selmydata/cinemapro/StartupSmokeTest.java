@@ -225,4 +225,35 @@ public final class StartupSmokeTest {
         }
     }
 
+
+    @Test
+    public void projectHeaderStartsAtTopAndLookUsesTheAvailableRowWidth() {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                ScrollView settings = activity.findViewById(R.id.right);
+                View projectName = activity.findViewById(R.id.project_name);
+                View look = activity.findViewById(R.id.look_view);
+                View captureFps = activity.findViewById(R.id.capture_fps_view);
+                assertNotNull(settings);
+                assertNotNull(projectName);
+                assertNotNull(look);
+                assertEquals("The settings panel must start at its project header",
+                        0, settings.getScrollY());
+
+                int[] panel = new int[2];
+                int[] header = new int[2];
+                settings.getLocationOnScreen(panel);
+                projectName.getLocationOnScreen(header);
+                assertTrue("Project header must not be scrolled above the panel",
+                        header[1] >= panel[1]);
+
+                if (captureFps == null || captureFps.getVisibility() != View.VISIBLE) {
+                    assertTrue("Look should occupy the full row when Capture FPS is unavailable",
+                            look.getWidth() >= settings.getWidth() - 24);
+                }
+            });
+        }
+    }
+
 }
