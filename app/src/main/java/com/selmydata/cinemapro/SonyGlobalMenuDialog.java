@@ -71,7 +71,6 @@ final class SonyGlobalMenuDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        View histogramRow = menu.findViewById(R.id.menu_histogram);
         TextView histogramValue = menu.findViewById(R.id.menu_histogram_value);
         if (histogramValue != null) histogramValue.setText(histogramEnabled ? "ON" : "OFF");
 
