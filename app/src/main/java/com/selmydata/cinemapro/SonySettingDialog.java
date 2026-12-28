@@ -130,6 +130,7 @@ final class SonySettingDialog {
         int initial = clamp(selectedIndex, 0, options.size() - 1);
         Handler handler = new Handler(Looper.getMainLooper());
         final int[] appliedIndex = {initial};
+        final boolean[] atRest = {true};
         final Runnable[] settleTask = new Runnable[1];
         View.OnClickListener dismiss = v -> {
             if (settleTask[0] != null) handler.removeCallbacks(settleTask[0]);
@@ -192,20 +193,17 @@ final class SonySettingDialog {
                 int distance = Math.abs(i - centred);
                 TextView label = labels.get(i);
                 ImageView indicator = indicators.get(i);
-                if (distance == 0) {
+                if (atRest[0] && distance == 0) {
                     label.setTextColor(activity.getColor(R.color.cinema_pro_text_color_activated));
                     label.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                    label.setAlpha(1f);
                 } else {
-                    label.setTextColor(distance == 1
-                            ? activity.getColor(R.color.cinema_pro_text_color_primary)
-                            : activity.getColor(R.color.cinema_pro_text_color_secondary));
+                    label.setTextColor(activity.getColor(R.color.cinema_pro_text_color_primary));
                     label.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-                    label.setAlpha(distance == 1 ? 0.92f : 0.68f);
                 }
+                label.setAlpha(1f);
                 boolean marked = i == appliedIndex[0];
                 indicator.setVisibility(marked ? View.VISIBLE : View.INVISIBLE);
-                indicator.setImageResource(marked
+                indicator.setImageResource(atRest[0] && i == centred
                         ? R.drawable.cine_rec_setting_indicator_black_icn
                         : R.drawable.cine_rec_setting_indicator_white_icn);
             }
@@ -219,6 +217,8 @@ final class SonySettingDialog {
                 scroll.smoothScrollTo(0, targetY);
                 return;
             }
+            atRest[0] = true;
+            centreBand.setBackgroundColor(activity.getColor(R.color.setting_picker_center_color));
             updateAppearance.run();
             if (centred != appliedIndex[0]) {
                 appliedIndex[0] = centred;
@@ -231,6 +231,8 @@ final class SonySettingDialog {
         };
 
         scroll.setOnScrollChangeListener((View v, int x, int y, int oldX, int oldY) -> {
+            atRest[0] = false;
+            centreBand.setBackgroundColor(activity.getColor(R.color.setting_picker_center_color_scrolling));
             updateAppearance.run();
             handler.removeCallbacks(settleTask[0]);
             handler.postDelayed(settleTask[0], SETTLE_DELAY_MS);
