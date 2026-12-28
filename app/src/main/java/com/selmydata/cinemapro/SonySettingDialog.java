@@ -77,15 +77,13 @@ final class SonySettingDialog {
         int selectorHeight = activity.getResources().getDimensionPixelSize(selectorHeightRes);
         int rowHeight = Math.max(1, selectorHeight / ROW_COUNT);
         if (content != null) {
-            content.setMinimumHeight(selectorHeight);
             content.setBackgroundColor(Color.BLACK);
         }
 
         FrameLayout wheel = new FrameLayout(activity);
         wheel.setBackgroundColor(Color.BLACK);
         content.addView(wheel, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, selectorHeight, Gravity.CENTER_VERTICAL));
 
         // Fixed centre band; option rows scroll beneath it.
         View centreBand = new View(activity);
