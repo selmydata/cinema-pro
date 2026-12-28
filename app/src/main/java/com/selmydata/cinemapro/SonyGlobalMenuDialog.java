@@ -40,7 +40,7 @@ final class SonyGlobalMenuDialog {
     static void show(Activity activity, int selectedGuide, boolean gridEnabled,
                      boolean histogramEnabled, Listener listener) {
         showRecoveredOverlay(activity, MENU_TAG, R.string.cinema_rec_2nd_menu_title_txt,
-                R.layout.dialog_global_menu, root -> {
+                R.layout.dialog_global_menu, (overlay, root) -> {
                     TextView projectTitle = root.findViewById(R.id.open_project_title);
                     if (projectTitle != null) projectTitle.setText("PROJECT NAME");
                     TextView rescanTitle = root.findViewById(R.id.cinema_archive);
@@ -48,9 +48,9 @@ final class SonyGlobalMenuDialog {
                     TextView resetTitle = root.findViewById(R.id.spirit_level_calibration);
                     if (resetTitle != null) resetTitle.setText("RESET CAMERA SETTINGS");
 
-                    bindAction(root, R.id.open_project, ACTION_PROJECT_NAME, listener);
-                    bindAction(root, R.id.cinema_archive, ACTION_RESCAN_CAMERAS, listener);
-                    bindAction(root, R.id.spirit_level_calibration, ACTION_RESET_SETTINGS, listener);
+                    bindAction(overlay, root, R.id.open_project, ACTION_PROJECT_NAME, listener);
+                    bindAction(overlay, root, R.id.cinema_archive, ACTION_RESCAN_CAMERAS, listener);
+                    bindAction(overlay, root, R.id.spirit_level_calibration, ACTION_RESET_SETTINGS, listener);
 
                     hide(root, R.id.stabilizer);
                     hide(root, R.id.hdr_quality_area);
@@ -86,7 +86,7 @@ final class SonyGlobalMenuDialog {
                                        boolean gridEnabled, boolean histogramEnabled,
                                        Listener listener) {
         showRecoveredOverlay(activity, DISP_TAG, R.string.cinema_rec_1st_disp_custom_txt,
-                R.layout.dialog_disp_custom, root -> {
+                R.layout.dialog_disp_custom, (overlay, root) -> {
                     hide(root, R.id.metered_manual_view);
 
                     View histogram = root.findViewById(R.id.histogram);
@@ -137,7 +137,7 @@ final class SonyGlobalMenuDialog {
     }
 
     private interface ContentBinder {
-        void bind(View contentRoot);
+        void bind(View overlay, View contentRoot);
     }
 
     private static void showRecoveredOverlay(Activity activity, String tag, int titleRes,
@@ -173,7 +173,7 @@ final class SonyGlobalMenuDialog {
         content.addView(custom, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        binder.bind(custom);
+        binder.bind(overlay, custom);
 
         View left = overlay.findViewById(R.id.left);
         View bottom = overlay.findViewById(R.id.bottom);
@@ -194,14 +194,13 @@ final class SonyGlobalMenuDialog {
         overlay.requestFocus();
     }
 
-    private static void bindAction(View root, int viewId, int action, Listener listener) {
+    private static void bindAction(View overlay, View root, int viewId, int action, Listener listener) {
         View target = root.findViewById(viewId);
         if (target == null) return;
         target.setClickable(true);
         target.setFocusable(true);
         target.setOnClickListener(v -> {
-            View overlay = (View) root.getParent();
-            if (overlay != null) dismissOverlay(overlay);
+            dismissOverlay(overlay);
             if (listener != null) listener.onAction(action);
         });
     }
