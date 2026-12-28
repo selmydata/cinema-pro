@@ -123,7 +123,7 @@ public final class CameraController {
     private static boolean hasUsableVideoSize(Size[] sizes) {
         if (sizes == null) return false;
         for (Size size : sizes) {
-            if (size != null && size.getWidth() >= 320 && size.getHeight() >= 240) {
+            if (size != null && size.getWidth() > 0 && size.getHeight() > 0) {
                 return true;
             }
         }
@@ -134,7 +134,7 @@ public final class CameraController {
         if (sizes == null || sizes.length == 0) return null;
         List<Size> usable = new ArrayList<>();
         for (Size size : sizes) {
-            if (size != null && size.getWidth() >= 320 && size.getHeight() >= 240) {
+            if (size != null && size.getWidth() > 0 && size.getHeight() > 0) {
                 usable.add(size);
             }
         }
