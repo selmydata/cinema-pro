@@ -173,7 +173,7 @@ final class SonySettingDialog {
         }
 
         Runnable updateAppearance = () -> {
-            int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
+            int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight[0]),
                     0, options.size() - 1);
             for (int i = 0; i < labels.size(); i++) {
                 int distance = Math.abs(i - centred);
@@ -196,7 +196,7 @@ final class SonySettingDialog {
         };
 
         settleTask[0] = () -> {
-            int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
+            int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight[0]),
                     0, options.size() - 1);
             int targetY = centred * rowHeight[0];
             if (Math.abs(scroll.getScrollY() - targetY) > 1) {
