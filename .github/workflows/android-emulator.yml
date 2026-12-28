@@ -77,6 +77,17 @@ jobs:
             timeout 180s bash -c 'until [ "$(adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 3; done'
             ANDROID_SERIAL=emulator-5556 ./gradlew --no-daemon --stacktrace --max-workers=2 :app:connectedDebugAndroidTest
 
+            # Capture the real app UI at a landscape size close to the supplied screenshot.
+            adb shell wm size 1536x691
+            adb shell wm density 320
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+            adb shell pm grant com.selmydata.cinemapro android.permission.CAMERA || true
+            adb shell am force-stop com.selmydata.cinemapro
+            adb shell am start -n com.selmydata.cinemapro/.MainActivity
+            sleep 8
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/cinema-pro-ui.png"
+
       - name: Upload instrumentation test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,5 +96,6 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/**
             app/build/outputs/androidTest-results/connected/**
+            cinema-pro-ui.png
           if-no-files-found: ignore
           retention-days: 14
