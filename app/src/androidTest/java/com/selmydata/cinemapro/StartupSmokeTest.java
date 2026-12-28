@@ -186,4 +186,25 @@ public final class StartupSmokeTest {
         }
     }
 
+
+    @Test
+    public void statusStripEndsBeforeTheSeparateDispControl() {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                View statusScroll = activity.findViewById(R.id.bottom);
+                View dispColumn = activity.findViewById(R.id.button_layout);
+                assertNotNull(statusScroll);
+                assertNotNull(dispColumn);
+
+                int[] statusLocation = new int[2];
+                int[] dispLocation = new int[2];
+                statusScroll.getLocationOnScreen(statusLocation);
+                dispColumn.getLocationOnScreen(dispLocation);
+                assertTrue("DISP overlaps the status readouts",
+                        statusLocation[0] + statusScroll.getWidth() <= dispLocation[0]);
+            });
+        }
+    }
+
 }
