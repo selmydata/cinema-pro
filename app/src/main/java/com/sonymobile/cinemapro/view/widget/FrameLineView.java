@@ -33,11 +33,10 @@ public final class FrameLineView extends View {
         super(context, attrs, defStyleAttr);
         setWillNotDraw(false);
 
-        float recoveredRatio = getDimenInteger(context, "frame_line_aspect_ratio", 233);
-        if (recoveredRatio > 10f) recoveredRatio /= 100f;
-        // Sony stores height/width; this class consistently uses width/height.
-        if (recoveredRatio > 0f && recoveredRatio < 1f) recoveredRatio = 1f / recoveredRatio;
-        if (recoveredRatio > 0f) contentAspectRatio = recoveredRatio;
+        float storedHeightToWidth = getStoredFrameRatio(context, "frame_line_aspect_ratio");
+        // Sony stores height/width (9:16); our viewport geometry uses width/height.
+        contentAspectRatio = storedHeightToWidth > 0f
+                ? 1f / storedHeightToWidth : 16f / 9f;
 
         innerRadius = getDimen(context, "frame_line_center_inner_radius", 9);
         outerRadius = getDimen(context, "frame_line_center_outer_radius", 22);
@@ -53,16 +52,16 @@ public final class FrameLineView extends View {
                 : c.getResources().getDimensionPixelSize(id);
     }
 
-    private static float getDimenInteger(Context c, String name, int fallback) {
+    private static float getStoredFrameRatio(Context c, String name) {
         int id = c.getResources().getIdentifier(name, "integer", c.getPackageName());
-        if (id == 0) return fallback / 100f;
+        if (id == 0) return 9f / 16f;
         TypedValue value = new TypedValue();
         c.getResources().getValue(id, value, true);
         if (value.type == TypedValue.TYPE_FLOAT) return value.getFloat();
         if (value.type >= TypedValue.TYPE_FIRST_INT && value.type <= TypedValue.TYPE_LAST_INT) {
-            return value.data / 100f;
+            return value.data;
         }
-        return fallback / 100f;
+        return 9f / 16f;
     }
 
     private static int getColor(Context c, String name, int fallback) {
