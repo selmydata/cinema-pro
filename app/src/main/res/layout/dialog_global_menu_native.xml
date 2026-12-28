@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dialog_global_menu_native"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:overScrollMode="never"
+    android:background="@color/cinema_pro_settings_base_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="12dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="PROJECT"
+            android:textColor="@color/cinema_pro_text_color_primary"
+            style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+        <TextView
+            android:id="@+id/menu_project_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/button_background_color_flat"
+            android:text="PROJECT NAME"
+            style="@style/TextAppearanceCinemaProDialogButtonTitle" />
+
+        <TextView
+            android:id="@+id/menu_rescan_cameras"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/button_background_color_flat"
+            android:text="RE-SCAN CAMERAS"
+            style="@style/TextAppearanceCinemaProDialogButtonTitle" />
+
+        <TextView
+            android:id="@+id/menu_reset_settings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/button_background_color_flat"
+            android:text="RESET CAMERA SETTINGS"
+            style="@style/TextAppearanceCinemaProDialogButtonTitle" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="#3A3A3A" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
+            android:text="MONITORING"
+            android:textColor="@color/cinema_pro_text_color_primary"
+            style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+        <LinearLayout
+            android:id="@+id/menu_histogram"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/button_background_color_flat">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="HISTOGRAM"
+                style="@style/TextAppearanceCinemaProDialogButtonTitle" />
+
+            <TextView
+                android:id="@+id/menu_histogram_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OFF"
+                style="@style/TextAppearanceCinemaProDialogButtonValue" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="#3A3A3A" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
+            android:text="FRAME GUIDE"
+            android:textColor="@color/cinema_pro_text_color_primary"
+            style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:overScrollMode="never">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/guide_off"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="48dp"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="OFF"
+                    style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+                <TextView
+                    android:id="@+id/guide_239"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="58dp"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="2.39:1"
+                    style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+                <TextView
+                    android:id="@+id/guide_16_9"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="58dp"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="16:9"
+                    style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+                <TextView
+                    android:id="@+id/guide_4_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="58dp"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="4:3"
+                    style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+                <TextView
+                    android:id="@+id/guide_1_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="58dp"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="1:1"
+                    style="@style/TextAppearanceCinemaProDialogButtonValue" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingTop="10dp"
+            android:text="Select a frame boundary for composition."
+            android:textColor="@color/cinema_pro_text_color_primary"
+            style="@style/TextAppearanceCinemaProDialogButtonValue" />
+
+    </LinearLayout>
+</ScrollView>
