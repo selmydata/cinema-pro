@@ -98,9 +98,8 @@ final class SonyGlobalMenuDialog {
 
                     if (histogram != null) {
                         histogram.setVisibility(View.VISIBLE);
-                        setRowText(histogram, "HISTOGRAM");
                     }
-                    if (histogramValue != null) histogramValue.setText(onOff(histogramEnabled));
+                    if (histogramValue != null) histogramValue.setText(histogramLabel(histogramEnabled));
                     if (frameLineValue != null) {
                         frameLineValue.setText(FRAME_LINE_LABELS.get(safeGuideIndex(selectedGuide)));
                     }
@@ -113,7 +112,7 @@ final class SonyGlobalMenuDialog {
                     if (histogram != null) {
                         histogram.setOnClickListener(v -> {
                             histogramState[0] = !histogramState[0];
-                            if (histogramValue != null) histogramValue.setText(onOff(histogramState[0]));
+                            if (histogramValue != null) histogramValue.setText(histogramLabel(histogramState[0]));
                             if (listener != null) listener.onHistogramChanged(histogramState[0]);
                         });
                     }
@@ -205,19 +204,12 @@ final class SonyGlobalMenuDialog {
         });
     }
 
-    private static void setRowText(View row, String text) {
-        if (!(row instanceof ViewGroup)) return;
-        ViewGroup group = (ViewGroup) row;
-        if (group.getChildCount() > 0 && group.getChildAt(0) instanceof TextView) {
-            ((TextView) group.getChildAt(0)).setText(text);
-        }
-    }
-
     private static int safeGuideIndex(int selection) {
         return Math.max(GUIDE_239, Math.min(GUIDE_OFF, selection));
     }
 
     private static String onOff(boolean enabled) { return enabled ? "ON" : "OFF"; }
+    private static String histogramLabel(boolean enabled) { return enabled ? "LUMINANCE" : "OFF"; }
 
     private static void hide(View root, int id) {
         View view = root.findViewById(id);
