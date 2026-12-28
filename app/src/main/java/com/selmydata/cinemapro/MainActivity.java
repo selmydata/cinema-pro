@@ -778,13 +778,16 @@ public final class MainActivity extends Activity {
     }
 
     private void editProjectName() {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
+        View editor = getLayoutInflater().inflate(R.layout.dialog_project_name_input, null);
+        EditText input = editor.findViewById(R.id.edit);
+        TextView prompt = editor.findViewById(R.id.txt_message);
+        prompt.setText(R.string.cine_arch_dialog_project_name_subtitle_txt);
         input.setText(getProjectName());
         input.setSelection(input.getText().length());
+
         new AlertDialog.Builder(this)
-                .setTitle("PROJECT NAME")
-                .setView(input)
+                .setTitle(R.string.cine_arch_dialog_rename_project_title_txt)
+                .setView(editor)
                 .setNegativeButton(R.string.cinema_rec_2nd_button_cancel_txt, null)
                 .setPositiveButton(R.string.cinema_rec_2nd_button_set_txt, (dialog, which) -> {
                     String name = input.getText().toString().trim();
