@@ -74,7 +74,7 @@ final class SonyGlobalMenuDialog {
                     View dispCustom = root.findViewById(R.id.disp_custom);
                     if (dispCustom != null) {
                         dispCustom.setOnClickListener(v -> {
-                            dismissOverlay(root);
+                            dismissOverlay(overlay);
                             showDispCustom(activity, selectedGuide, gridEnabled,
                                     histogramEnabled, listener);
                         });
