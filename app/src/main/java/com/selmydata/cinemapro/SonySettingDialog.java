@@ -63,7 +63,11 @@ final class SonySettingDialog {
         View cancel = overlay.findViewById(R.id.alt_button);
         View confirm = overlay.findViewById(R.id.ok_button);
 
-        if (titleView != null) titleView.setText(title);
+        if (titleView != null) {
+            titleView.setText(title);
+            titleView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            titleView.setSingleLine(true);
+        }
         // Sony's picker commits the value when the drum settles; it has no
         // separate SET/CANCEL button row.
         if (actions != null) actions.setVisibility(View.GONE);
@@ -75,7 +79,7 @@ final class SonySettingDialog {
                 ? R.dimen.cinema_pro_dialog_selector_height_density_larger_than_420
                 : R.dimen.cinema_pro_dialog_selector_height_density_no_larger_than_420;
         int selectorHeight = activity.getResources().getDimensionPixelSize(selectorHeightRes);
-        int rowHeight = Math.max(1, selectorHeight / ROW_COUNT);
+        final int[] rowHeight = {Math.max(1, selectorHeight / ROW_COUNT)};
         if (content != null) {
             content.setBackgroundColor(Color.BLACK);
         }
@@ -90,7 +94,7 @@ final class SonySettingDialog {
         centreBand.setBackgroundColor(activity.getColor(R.color.setting_picker_center_color));
         centreBand.setClickable(false);
         FrameLayout.LayoutParams bandParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.CENTER_VERTICAL);
+                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight[0], Gravity.CENTER_VERTICAL);
         wheel.addView(centreBand, bandParams);
 
         ScrollView scroll = new ScrollView(activity);
@@ -105,7 +109,7 @@ final class SonySettingDialog {
 
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
-        rows.setPadding(0, rowHeight * 2, 0, rowHeight * 2);
+        rows.setPadding(0, rowHeight[0] * 2, 0, rowHeight[0] * 2);
         scroll.addView(rows, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT,
                 ScrollView.LayoutParams.WRAP_CONTENT));
@@ -115,7 +119,7 @@ final class SonySettingDialog {
         topFade.setScaleType(ImageView.ScaleType.FIT_XY);
         topFade.setClickable(false);
         wheel.addView(topFade, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.TOP));
+                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight[0], Gravity.TOP));
 
         ImageView bottomFade = new ImageView(activity);
         bottomFade.setImageResource(R.drawable.cine_rec_setting_gradation_icn);
@@ -123,7 +127,7 @@ final class SonySettingDialog {
         bottomFade.setRotation(180f);
         bottomFade.setClickable(false);
         wheel.addView(bottomFade, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.BOTTOM));
+                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight[0], Gravity.BOTTOM));
 
         int initial = clamp(selectedIndex, 0, options.size() - 1);
         Handler handler = new Handler(Looper.getMainLooper());
@@ -152,18 +156,18 @@ final class SonySettingDialog {
             label.setText(options.get(i));
 
             rows.addView(row, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, rowHeight));
+                    ViewGroup.LayoutParams.MATCH_PARENT, rowHeight[0]));
             labels.add(label);
             indicators.add(indicator);
 
             row.setOnClickListener(v -> {
-                int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
+                int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight[0]),
                         0, options.size() - 1);
                 if (closeAfterSelection && index == centred) {
                     dismiss.onClick(overlay);
                     if (onApply != null) onApply.onApply(index);
                 } else {
-                    scroll.smoothScrollTo(0, index * rowHeight);
+                    scroll.smoothScrollTo(0, index * rowHeight[0]);
                 }
             });
         }
@@ -194,7 +198,7 @@ final class SonySettingDialog {
         settleTask[0] = () -> {
             int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
                     0, options.size() - 1);
-            int targetY = centred * rowHeight;
+            int targetY = centred * rowHeight[0];
             if (Math.abs(scroll.getScrollY() - targetY) > 1) {
                 scroll.smoothScrollTo(0, targetY);
                 return;
@@ -238,8 +242,44 @@ final class SonySettingDialog {
             return false;
         });
 
-        scroll.post(() -> {
-            scroll.scrollTo(0, initial * rowHeight);
+        content.post(() -> {
+            // Keep the five visible choices inside the measured custom-content
+            // area. A fixed 240dp drum can otherwise rise into the dialog title.
+            int availableHeight = content.getHeight();
+            if (availableHeight > 0 && availableHeight < selectorHeight) {
+                int fittedHeight = Math.max(ROW_COUNT, availableHeight);
+                rowHeight[0] = Math.max(1, fittedHeight / ROW_COUNT);
+
+                FrameLayout.LayoutParams wheelParams =
+                        (FrameLayout.LayoutParams) wheel.getLayoutParams();
+                wheelParams.height = fittedHeight;
+                wheel.setLayoutParams(wheelParams);
+
+                bandParams.height = rowHeight[0];
+                centreBand.setLayoutParams(bandParams);
+
+                FrameLayout.LayoutParams topParams =
+                        (FrameLayout.LayoutParams) topFade.getLayoutParams();
+                topParams.height = rowHeight[0];
+                topFade.setLayoutParams(topParams);
+
+                FrameLayout.LayoutParams bottomParams =
+                        (FrameLayout.LayoutParams) bottomFade.getLayoutParams();
+                bottomParams.height = rowHeight[0];
+                bottomFade.setLayoutParams(bottomParams);
+
+                rows.setPadding(0, rowHeight[0] * 2, 0, rowHeight[0] * 2);
+                for (int i = 0; i < rows.getChildCount(); i++) {
+                    View child = rows.getChildAt(i);
+                    ViewGroup.LayoutParams raw = child.getLayoutParams();
+                    if (raw instanceof LinearLayout.LayoutParams) {
+                        LinearLayout.LayoutParams rowParams = (LinearLayout.LayoutParams) raw;
+                        rowParams.height = rowHeight[0];
+                        child.setLayoutParams(rowParams);
+                    }
+                }
+            }
+            scroll.scrollTo(0, initial * rowHeight[0]);
             updateAppearance.run();
         });
         overlay.requestFocus();
