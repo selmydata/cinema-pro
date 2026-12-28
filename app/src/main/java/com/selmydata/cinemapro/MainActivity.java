@@ -380,8 +380,10 @@ public final class MainActivity extends Activity {
             }
         }
 
-        int tileHeight = getResources().getDimensionPixelSize(
-                R.dimen.cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420);
+        int tileHeightRes = getResources().getDisplayMetrics().densityDpi > 420
+                ? R.dimen.cinema_pro_setting_frame_clip_setting_height_density_larger_than_420
+                : R.dimen.cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420;
+        int tileHeight = getResources().getDimensionPixelSize(tileHeightRes);
         int divider = getResources().getDimensionPixelSize(
                 R.dimen.cinema_pro_setting_frame_divider_width);
         TableRow row = null;
