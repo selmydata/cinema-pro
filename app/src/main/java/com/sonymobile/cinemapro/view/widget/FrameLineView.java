@@ -11,25 +11,34 @@ import android.view.View;
 
 import com.selmydata.cinemapro.R;
 
-/** Sony framing guide: 21:9 frame box with centre crosshair and clear centre disc. */
+/** Aspect-aware composition frame constrained to the actual camera picture area. */
 public final class FrameLineView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect contentBounds = new Rect();
     private final Rect frame = new Rect();
     private final Rect clipping = new Rect();
     private final Path innerCircle = new Path();
     private final Path outerCircle = new Path();
-    private float aspectRatio = 21f / 9f;
+
+    private float contentAspectRatio = 21f / 9f;
+    private float aspectRatio = 16f / 9f;
     private int innerRadius;
     private int outerRadius;
     private int strokeWidth = 2;
 
     public FrameLineView(Context context) { this(context, null); }
     public FrameLineView(Context context, AttributeSet attrs) { this(context, attrs, 0); }
+
     public FrameLineView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         setWillNotDraw(false);
-        aspectRatio = getDimenInteger(context, "frame_line_aspect_ratio", 233);
-        if (aspectRatio > 10f) aspectRatio /= 100f;
+
+        float recoveredRatio = getDimenInteger(context, "frame_line_aspect_ratio", 233);
+        if (recoveredRatio > 10f) recoveredRatio /= 100f;
+        // Sony stores height/width; this class consistently uses width/height.
+        if (recoveredRatio > 0f && recoveredRatio < 1f) recoveredRatio = 1f / recoveredRatio;
+        if (recoveredRatio > 0f) contentAspectRatio = recoveredRatio;
+
         innerRadius = getDimen(context, "frame_line_center_inner_radius", 9);
         outerRadius = getDimen(context, "frame_line_center_outer_radius", 22);
         strokeWidth = getDimen(context, "frame_line_stroke_width", 2);
@@ -47,11 +56,8 @@ public final class FrameLineView extends View {
     private static float getDimenInteger(Context c, String name, int fallback) {
         int id = c.getResources().getIdentifier(name, "integer", c.getPackageName());
         if (id == 0) return fallback / 100f;
-
         TypedValue value = new TypedValue();
         c.getResources().getValue(id, value, true);
-        // The recovered Sony resource stores a floating-point ratio despite
-        // being declared as an integer. Resources.getInteger() rejects TYPE_FLOAT.
         if (value.type == TypedValue.TYPE_FLOAT) return value.getFloat();
         if (value.type >= TypedValue.TYPE_FIRST_INT && value.type <= TypedValue.TYPE_LAST_INT) {
             return value.data / 100f;
@@ -66,44 +72,97 @@ public final class FrameLineView extends View {
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
-        frame.set(getPaddingLeft(), getPaddingTop(), w - getPaddingRight(), h - getPaddingBottom());
-        if (frame.width() <= 0 || frame.height() <= 0) return;
-        float viewAspect = (float) frame.width() / frame.height();
-        if (viewAspect > aspectRatio) {
-            int inset = (frame.width() - (int) (frame.height() * aspectRatio)) / 2;
-            frame.left += inset;
-            frame.right -= inset;
-        } else {
-            int inset = (frame.height() - (int) (frame.width() / aspectRatio)) / 2;
-            frame.top += inset;
-            frame.bottom -= inset;
-        }
-        clipping.set(getPaddingLeft(), getPaddingTop(), w - getPaddingRight(), h - getPaddingBottom());
+        rebuildGeometry(w, h);
+    }
+
+    private void rebuildGeometry(int width, int height) {
+        int left = getPaddingLeft();
+        int top = getPaddingTop();
+        int right = Math.max(left, width - getPaddingRight());
+        int bottom = Math.max(top, height - getPaddingBottom());
+        clipping.set(left, top, right, bottom);
+        contentBounds.set(left, top, right, bottom);
+        fitInside(contentBounds, contentAspectRatio, contentBounds);
+        frame.set(contentBounds);
+        fitInside(contentBounds, aspectRatio, frame);
+
         innerCircle.reset();
-        innerCircle.addCircle(frame.exactCenterX(), frame.exactCenterY(), innerRadius, Path.Direction.CW);
         outerCircle.reset();
-        outerCircle.addCircle(frame.exactCenterX(), frame.exactCenterY(), outerRadius, Path.Direction.CW);
+        if (!frame.isEmpty()) {
+            innerCircle.addCircle(frame.exactCenterX(), frame.exactCenterY(),
+                    innerRadius, Path.Direction.CW);
+            outerCircle.addCircle(frame.exactCenterX(), frame.exactCenterY(),
+                    outerRadius, Path.Direction.CW);
+        }
+        invalidate();
+    }
+
+    private static void fitInside(Rect bounds, float ratio, Rect out) {
+        if (bounds.isEmpty() || ratio <= 0f) {
+            out.setEmpty();
+            return;
+        }
+        float width = bounds.width();
+        float height = bounds.height();
+        float boundsRatio = width / height;
+        float fittedWidth = boundsRatio > ratio ? height * ratio : width;
+        float fittedHeight = boundsRatio > ratio ? height : width / ratio;
+        int left = Math.round(bounds.exactCenterX() - fittedWidth / 2f);
+        int top = Math.round(bounds.exactCenterY() - fittedHeight / 2f);
+        int right = Math.round(bounds.exactCenterX() + fittedWidth / 2f);
+        int bottom = Math.round(bounds.exactCenterY() + fittedHeight / 2f);
+        out.set(left, top, right, bottom);
     }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (frame.isEmpty()) return;
-        canvas.save();
-        canvas.clipRect(clipping);
-        canvas.drawRect(frame, paint);
-        canvas.restore();
 
+        canvas.save();
+        canvas.clipRect(contentBounds);
+        canvas.drawRect(frame, paint);
         canvas.save();
         canvas.clipOutPath(innerCircle);
         canvas.clipPath(outerCircle);
-        canvas.drawLine(frame.left, frame.exactCenterY(), frame.right, frame.exactCenterY(), paint);
-        canvas.drawLine(frame.exactCenterX(), frame.top, frame.exactCenterX(), frame.bottom, paint);
+        canvas.drawLine(frame.left, frame.exactCenterY(),
+                frame.right, frame.exactCenterY(), paint);
+        canvas.drawLine(frame.exactCenterX(), frame.top,
+                frame.exactCenterX(), frame.bottom, paint);
+        canvas.restore();
         canvas.restore();
     }
 
     public void setStrokeColor(int color) { paint.setColor(color); invalidate(); }
-    public void setStrokeWidth(int width) { strokeWidth = width; paint.setStrokeWidth(width); requestLayout(); }
-    public void setAspectRatio(float ratio) { aspectRatio = Math.max(0.1f, ratio); requestLayout(); }
-    public void setInnerRadius(int radius) { innerRadius = Math.max(0, radius); requestLayout(); }
-    public void setOuterRadius(int radius) { outerRadius = Math.max(innerRadius, radius); requestLayout(); }
+    public void setStrokeWidth(int width) {
+        strokeWidth = Math.max(1, width);
+        paint.setStrokeWidth(strokeWidth);
+        invalidate();
+    }
+
+    /** Sets the guide's width-to-height ratio, e.g. 16f / 9f. */
+    public void setAspectRatio(float ratio) {
+        if (ratio <= 0f || Float.isNaN(ratio) || Float.isInfinite(ratio)) return;
+        aspectRatio = ratio;
+        rebuildGeometry(getWidth(), getHeight());
+    }
+
+    /** Sets the actual preview picture ratio used as the guide's clipping region. */
+    public void setContentAspectRatio(float ratio) {
+        if (ratio <= 0f || Float.isNaN(ratio) || Float.isInfinite(ratio)) return;
+        contentAspectRatio = ratio;
+        rebuildGeometry(getWidth(), getHeight());
+    }
+
+    public float getAspectRatio() { return aspectRatio; }
+    public float getContentAspectRatio() { return contentAspectRatio; }
+
+    public void setInnerRadius(int radius) {
+        innerRadius = Math.max(0, radius);
+        rebuildGeometry(getWidth(), getHeight());
+    }
+
+    public void setOuterRadius(int radius) {
+        outerRadius = Math.max(innerRadius, radius);
+        rebuildGeometry(getWidth(), getHeight());
+    }
 }
