@@ -49,6 +49,9 @@ jobs:
       - name: Launch isolated Android 35 emulator and run instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 22
+        env:
+          # Newer emulator builds reject '-accel off' unless TCG is explicitly enabled.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
