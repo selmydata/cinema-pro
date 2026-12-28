@@ -107,8 +107,22 @@ final class SonySettingDialog {
                 ScrollView.LayoutParams.MATCH_PARENT,
                 ScrollView.LayoutParams.WRAP_CONTENT));
 
+        ImageView topFade = new ImageView(activity);
+        topFade.setImageResource(R.drawable.cine_rec_setting_gradation_icn);
+        topFade.setScaleType(ImageView.ScaleType.FIT_XY);
+        topFade.setClickable(false);
+        wheel.addView(topFade, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.TOP));
+
+        ImageView bottomFade = new ImageView(activity);
+        bottomFade.setImageResource(R.drawable.cine_rec_setting_gradation_icn);
+        bottomFade.setScaleType(ImageView.ScaleType.FIT_XY);
+        bottomFade.setRotation(180f);
+        bottomFade.setClickable(false);
+        wheel.addView(bottomFade, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.BOTTOM));
+
         int initial = clamp(selectedIndex, 0, options.size() - 1);
-        List<View> rowViews = new ArrayList<>();
         List<TextView> labels = new ArrayList<>();
         List<ImageView> indicators = new ArrayList<>();
 
@@ -141,16 +155,11 @@ final class SonySettingDialog {
 
             rows.addView(row, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, rowHeight));
-            rowViews.add(row);
             labels.add(label);
             indicators.add(indicator);
 
             row.setOnClickListener(v -> scroll.smoothScrollTo(0, index * rowHeight));
         }
-
-        View endSpacer = new View(activity);
-        rows.addView(endSpacer, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
         Handler handler = new Handler(Looper.getMainLooper());
         final int[] appliedIndex = {initial};
@@ -167,15 +176,18 @@ final class SonySettingDialog {
                     label.setTextColor(activity.getColor(R.color.cinema_pro_text_color_activated));
                     label.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
                     label.setAlpha(1f);
-                    indicator.setImageResource(R.drawable.cine_rec_setting_indicator_black_icn);
                 } else {
                     label.setTextColor(distance == 1
                             ? activity.getColor(R.color.cinema_pro_text_color_primary)
                             : activity.getColor(R.color.cinema_pro_text_color_secondary));
                     label.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
                     label.setAlpha(distance == 1 ? 0.92f : 0.68f);
-                    indicator.setImageResource(R.drawable.cine_rec_setting_indicator_white_icn);
                 }
+                boolean marked = i == appliedIndex[0];
+                indicator.setVisibility(marked ? View.VISIBLE : View.INVISIBLE);
+                indicator.setImageResource(marked
+                        ? R.drawable.cine_rec_setting_indicator_black_icn
+                        : R.drawable.cine_rec_setting_indicator_white_icn);
             }
         };
 
@@ -190,6 +202,7 @@ final class SonySettingDialog {
             updateAppearance.run();
             if (centred != appliedIndex[0]) {
                 appliedIndex[0] = centred;
+                updateAppearance.run();
                 if (onApply != null) onApply.onApply(centred);
             }
         };
