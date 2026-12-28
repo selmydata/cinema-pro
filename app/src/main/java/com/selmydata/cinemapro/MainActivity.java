@@ -420,18 +420,18 @@ public final class MainActivity extends Activity {
         wbTile.setOnClickListener(v -> showWhiteBalancePicker());
 
         boolean manualExposure = caps != null && caps.supportsManualExposure();
-        isoTile.setValue(manualExposure ? "AUTO" : "Unavailable");
+        isoTile.setValue(manualExposure ? "AUTO" : "—");
         isoTile.setEnabled(manualExposure);
         isoTile.setOnClickListener(v -> showIsoPicker());
 
         boolean focusUsable = caps != null && (caps.supportsManualFocus()
                 || caps.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_AUTO)
                 || caps.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO));
-        focusTile.setValue(focusUsable ? "AUTO" : "Unavailable");
+        focusTile.setValue(focusUsable ? "AUTO" : "—");
         focusTile.setEnabled(focusUsable);
         focusTile.setOnClickListener(v -> showFocusPicker());
 
-        shutterTile.setValue(manualExposure ? "AUTO" : "Unavailable");
+        shutterTile.setValue(manualExposure ? "AUTO" : "—");
         shutterTile.setEnabled(manualExposure);
         shutterTile.setOnClickListener(v -> showShutterPicker());
 
