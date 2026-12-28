@@ -120,7 +120,7 @@ public final class StartupSmokeTest {
     }
 
     @Test
-    public void recoveredSonyMenuUsesNativeDispCustomRowsNotTheSettingDrum() {
+    public void globalMenuShowsProjectAndMonitoringActionsWithoutASettingWheel() {
         try (ActivityScenario<MainActivity> scenario =
                      ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
@@ -129,21 +129,10 @@ public final class StartupSmokeTest {
                 AtomicBoolean grid = new AtomicBoolean(false);
                 AtomicBoolean histogram = new AtomicBoolean(false);
                 SonyGlobalMenuDialog.Listener listener = new SonyGlobalMenuDialog.Listener() {
-                    @Override public void onAction(int selectedAction) {
-                        action.set(selectedAction);
-                    }
-
-                    @Override public void onFrameGuideSelected(int selection) {
-                        frameGuide.set(selection);
-                    }
-
-                    @Override public void onGridChanged(boolean enabled) {
-                        grid.set(enabled);
-                    }
-
-                    @Override public void onHistogramChanged(boolean enabled) {
-                        histogram.set(enabled);
-                    }
+                    @Override public void onAction(int selectedAction) { action.set(selectedAction); }
+                    @Override public void onFrameGuideSelected(int selection) { frameGuide.set(selection); }
+                    @Override public void onGridChanged(boolean enabled) { grid.set(enabled); }
+                    @Override public void onHistogramChanged(boolean enabled) { histogram.set(enabled); }
                 };
 
                 SonyGlobalMenuDialog.show(activity, SonyGlobalMenuDialog.GUIDE_16_9,
@@ -151,36 +140,25 @@ public final class StartupSmokeTest {
                 FrameLayout host = activity.findViewById(R.id.control_frame);
                 View menu = host.findViewWithTag("cinema-pro-global-menu-overlay");
                 assertNotNull(menu);
-                assertNotNull(menu.findViewById(R.id.open_project_title));
-                assertNotNull(menu.findViewById(R.id.disp_custom));
+                assertNotNull(menu.findViewById(R.id.dialog_global_menu_native));
+                assertNotNull(menu.findViewById(R.id.menu_project_name));
+                assertNotNull(menu.findViewById(R.id.menu_rescan_cameras));
+                assertNotNull(menu.findViewById(R.id.menu_reset_settings));
+                assertNotNull(menu.findViewById(R.id.menu_frame_guide));
+                assertNotNull(menu.findViewById(R.id.menu_grid_lines));
+                assertNotNull(menu.findViewById(R.id.menu_histogram));
                 assertEquals(View.GONE, menu.findViewById(R.id.setting_view).getVisibility());
-                View menuContent = menu.findViewById(R.id.custom_content);
-                assertNotNull(menuContent);
-                assertNull("Global menu content must not contain the setting drum",
-                        menuContent.findViewById(R.id.number_picker));
 
-                menu.findViewById(R.id.disp_custom).performClick();
-                View disp = host.findViewWithTag("cinema-pro-disp-custom-overlay");
-                assertNotNull(disp);
-                assertNotNull(disp.findViewById(R.id.frame_line));
-                assertNotNull(disp.findViewById(R.id.grid_line));
-                assertNotNull(disp.findViewById(R.id.histogram));
-
-                disp.findViewById(R.id.frame_line).performClick();
+                menu.findViewById(R.id.menu_frame_guide).performClick();
                 assertEquals(SonyGlobalMenuDialog.GUIDE_4_3, frameGuide.get());
-                assertEquals("4:3", ((TextView) disp.findViewById(
-                        R.id.frame_line_value)).getText().toString());
-
-                disp.findViewById(R.id.grid_line).performClick();
+                assertEquals("4:3", ((TextView) menu.findViewById(
+                        R.id.menu_frame_guide_value)).getText().toString());
+                menu.findViewById(R.id.menu_grid_lines).performClick();
                 assertTrue(grid.get());
-                disp.findViewById(R.id.histogram).performClick();
+                menu.findViewById(R.id.menu_histogram).performClick();
                 assertTrue(histogram.get());
 
-                SonyGlobalMenuDialog.show(activity, SonyGlobalMenuDialog.GUIDE_16_9,
-                        false, false, listener);
-                View actionMenu = host.findViewWithTag("cinema-pro-global-menu-overlay");
-                assertNotNull(actionMenu);
-                actionMenu.findViewById(R.id.cinema_archive).performClick();
+                menu.findViewById(R.id.menu_rescan_cameras).performClick();
                 assertEquals(SonyGlobalMenuDialog.ACTION_RESCAN_CAMERAS, action.get());
                 assertNull(host.findViewWithTag("cinema-pro-global-menu-overlay"));
             });
@@ -189,31 +167,39 @@ public final class StartupSmokeTest {
 
 
     @Test
-    public void dispGridToggleDoesNotReEnableDisabledFrameGuide() {
+    public void turningFrameGuideOffKeepsItOffWhenGridIsEnabled() {
         try (ActivityScenario<MainActivity> scenario =
                      ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
-                activity.findViewById(R.id.global_menu).performClick();
+                AtomicInteger frameGuide = new AtomicInteger(SonyGlobalMenuDialog.GUIDE_16_9);
+                AtomicBoolean grid = new AtomicBoolean(false);
+                SonyGlobalMenuDialog.show(activity, frameGuide.get(), false, false,
+                        new SonyGlobalMenuDialog.Listener() {
+                            @Override public void onAction(int action) {}
+                            @Override public void onFrameGuideSelected(int selection) {
+                                frameGuide.set(selection);
+                            }
+                            @Override public void onGridChanged(boolean enabled) {
+                                grid.set(enabled);
+                            }
+                            @Override public void onHistogramChanged(boolean enabled) {}
+                        });
+
                 FrameLayout host = activity.findViewById(R.id.control_frame);
                 View menu = host.findViewWithTag("cinema-pro-global-menu-overlay");
                 assertNotNull(menu);
-                menu.findViewById(R.id.disp_custom).performClick();
-
-                View disp = host.findViewWithTag("cinema-pro-disp-custom-overlay");
-                assertNotNull(disp);
                 View frame = activity.findViewById(R.id.frame_line_view);
-                View grid = activity.findViewById(R.id.grid_line_view);
+                View gridView = activity.findViewById(R.id.grid_line_view);
 
-                // Sony's cycle starts at 16:9, then 4:3, then OFF.
-                disp.findViewById(R.id.frame_line).performClick();
-                disp.findViewById(R.id.frame_line).performClick();
-                assertEquals("OFF", ((TextView) disp.findViewById(
-                        R.id.frame_line_value)).getText().toString());
+                menu.findViewById(R.id.menu_frame_guide).performClick();
+                menu.findViewById(R.id.menu_frame_guide).performClick();
+                assertEquals(SonyGlobalMenuDialog.GUIDE_OFF, frameGuide.get());
                 assertEquals(View.INVISIBLE, frame.getVisibility());
 
-                disp.findViewById(R.id.grid_line).performClick();
+                menu.findViewById(R.id.menu_grid_lines).performClick();
+                assertTrue(grid.get());
                 assertEquals(View.INVISIBLE, frame.getVisibility());
-                assertEquals(View.VISIBLE, grid.getVisibility());
+                assertEquals(View.VISIBLE, gridView.getVisibility());
             });
         }
     }
