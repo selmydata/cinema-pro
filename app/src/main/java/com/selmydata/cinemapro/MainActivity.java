@@ -63,8 +63,6 @@ public final class MainActivity extends Activity {
     private static final String PREF_PROJECT_NAME = "project_name";
 
     private TextureView preview;
-    private TextView status;
-    private TextView selectedText;
     private TextView projectNameView;
     private TextView clipValueView;
     private View controlRoot;
@@ -165,9 +163,6 @@ public final class MainActivity extends Activity {
         surfaceContainer.addView(preview, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Diagnostic state remains detached from the Sony viewfinder hierarchy.
-        status = new TextView(this);
-        selectedText = new TextView(this);
         TouchAutoFocusView touchFocus = viewFinder.findViewById(R.id.touch_auto_focus_view);
         if (touchFocus != null) {
             touchFocus.setCallback(rect -> {
@@ -285,7 +280,7 @@ public final class MainActivity extends Activity {
             return;
         }
         selected = lens;
-        selectedText.setText("ID " + lens.id);
+
         try {
             capabilities = Camera2Capabilities.inspect(this, lens);
             resetPerLensSettings();
@@ -897,7 +892,7 @@ public final class MainActivity extends Activity {
     private void startVideoRecording() {
         if (selected == null || videoRecorder == null || recordingStarting || recording) return;
         recordingStarting = true;
-        status.setText("PREPARING RECORDING · CAMERA ID " + selected.id);
+
         Size recordingSize = selectedPreviewSize;
         Range<Integer> recordingFps = selectedFpsRange;
         recordingFrameRate = recordingFps == null ? 30 : recordingFps.getUpper();
@@ -916,7 +911,7 @@ public final class MainActivity extends Activity {
                     uiHandler.post(timecodeRunnable);
                 }
                 recordButton.setImageResource(R.drawable.cine_rec_stop_rec_button);
-                status.setText("RECORDING · " + output.getName());
+
             }
 
             @Override public void onStopped(File output) {
@@ -925,7 +920,7 @@ public final class MainActivity extends Activity {
                 uiHandler.removeCallbacks(timecodeRunnable);
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
                 recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
-                status.setText("CLIP SAVED · " + output.getName());
+
                 if (clipBillboardView != null) clipBillboardView.refreshClips();
                 if (memoryView != null) memoryView.updateAvailableSpace();
                 if (clipValueView != null) clipValueView.setText("02");
@@ -941,7 +936,7 @@ public final class MainActivity extends Activity {
                 uiHandler.removeCallbacks(timecodeRunnable);
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
                 recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
-                status.setText("RECORDING ERROR");
+
                 Log.e(TAG, message);
                 toast(message);
                 startSelectedPreview();
@@ -976,11 +971,11 @@ public final class MainActivity extends Activity {
         if (selected == null || preview == null || !preview.isAvailable()) return;
         previewController.start(selected, preview, new Camera2PreviewController.Listener() {
             @Override public void onStarted() {
-                status.setText("PREVIEW ACTIVE · CAMERA ID " + selected.id);
+
             }
             @Override public void onError(String message) {
                 Log.e(TAG, message);
-                status.setText("PREVIEW ERROR · " + message);
+
             }
         });
     }
@@ -1037,7 +1032,7 @@ public final class MainActivity extends Activity {
                 && results[0] == PackageManager.PERMISSION_GRANTED) {
             startDiscovery();
         } else if (requestCode == CAMERA_PERMISSION) {
-            status.setText("CAMERA PERMISSION REQUIRED");
+
         } else if (requestCode == RECORD_PERMISSION && results.length > 0
                 && results[0] == PackageManager.PERMISSION_GRANTED) {
             startVideoRecording();
