@@ -36,6 +36,11 @@ final class SonySettingDialog {
 
     static void show(Activity activity, String title, List<String> options,
                      int selectedIndex, OnApply onApply) {
+        show(activity, title, options, selectedIndex, false, onApply);
+    }
+
+    static void show(Activity activity, String title, List<String> options,
+                     int selectedIndex, boolean closeAfterSelection, OnApply onApply) {
         if (activity == null || activity.isFinishing() || options == null
                 || options.isEmpty()) return;
 
@@ -123,6 +128,16 @@ final class SonySettingDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.BOTTOM));
 
         int initial = clamp(selectedIndex, 0, options.size() - 1);
+        Handler handler = new Handler(Looper.getMainLooper());
+        final int[] appliedIndex = {initial};
+        final Runnable[] settleTask = new Runnable[1];
+        View.OnClickListener dismiss = v -> {
+            if (settleTask[0] != null) handler.removeCallbacks(settleTask[0]);
+            if (overlay.getParent() instanceof ViewGroup) {
+                ((ViewGroup) overlay.getParent()).removeView(overlay);
+            }
+        };
+
         List<TextView> labels = new ArrayList<>();
         List<ImageView> indicators = new ArrayList<>();
 
@@ -158,12 +173,17 @@ final class SonySettingDialog {
             labels.add(label);
             indicators.add(indicator);
 
-            row.setOnClickListener(v -> scroll.smoothScrollTo(0, index * rowHeight));
+            row.setOnClickListener(v -> {
+                int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
+                        0, options.size() - 1);
+                if (closeAfterSelection && index == centred) {
+                    dismiss.onClick(overlay);
+                    if (onApply != null) onApply.onApply(index);
+                } else {
+                    scroll.smoothScrollTo(0, index * rowHeight);
+                }
+            });
         }
-
-        Handler handler = new Handler(Looper.getMainLooper());
-        final int[] appliedIndex = {initial};
-        final Runnable[] settleTask = new Runnable[1];
 
         Runnable updateAppearance = () -> {
             int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
@@ -203,6 +223,9 @@ final class SonySettingDialog {
             if (centred != appliedIndex[0]) {
                 appliedIndex[0] = centred;
                 updateAppearance.run();
+                if (closeAfterSelection) {
+                    dismiss.onClick(overlay);
+                }
                 if (onApply != null) onApply.onApply(centred);
             }
         };
@@ -214,12 +237,6 @@ final class SonySettingDialog {
         });
 
         // Dismiss by touching outside the right-hand picker pane.
-        View.OnClickListener dismiss = v -> {
-            handler.removeCallbacks(settleTask[0]);
-            if (overlay.getParent() instanceof ViewGroup) {
-                ((ViewGroup) overlay.getParent()).removeView(overlay);
-            }
-        };
         View left = overlay.findViewById(R.id.left);
         View centre = overlay.findViewById(R.id.center);
         View bottom = overlay.findViewById(R.id.bottom);
