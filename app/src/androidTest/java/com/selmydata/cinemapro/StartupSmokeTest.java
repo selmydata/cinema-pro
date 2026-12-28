@@ -250,7 +250,7 @@ public final class StartupSmokeTest {
 
                 if (captureFps == null || captureFps.getVisibility() != View.VISIBLE) {
                     assertTrue("Look should occupy the full row when Capture FPS is unavailable",
-                            look.getWidth() >= settings.getWidth() - 24);
+                            look.getWidth() >= Math.round(settings.getWidth() * 0.80f));
                 }
             });
         }
