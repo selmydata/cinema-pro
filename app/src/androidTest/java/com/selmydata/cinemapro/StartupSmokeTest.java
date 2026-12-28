@@ -163,4 +163,27 @@ public final class StartupSmokeTest {
         }
     }
 
+
+    @Test
+    public void dispGridToggleDoesNotReEnableDisabledFrameGuide() {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.global_menu).performClick();
+                FrameLayout host = activity.findViewById(R.id.control_frame);
+                View menu = host.findViewWithTag("cinema-pro-global-menu-overlay");
+                assertNotNull(menu);
+                menu.findViewById(R.id.guide_off).performClick();
+
+                View frame = activity.findViewById(R.id.frame_line_view);
+                View grid = activity.findViewById(R.id.grid_line_view);
+                assertEquals(View.INVISIBLE, frame.getVisibility());
+
+                activity.findViewById(R.id.disp).performClick();
+                assertEquals(View.INVISIBLE, frame.getVisibility());
+                assertEquals(View.VISIBLE, grid.getVisibility());
+            });
+        }
+    }
+
 }
