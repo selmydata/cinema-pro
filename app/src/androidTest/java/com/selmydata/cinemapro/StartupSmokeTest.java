@@ -9,7 +9,6 @@ import android.Manifest;
 import android.graphics.Rect;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
@@ -38,6 +37,7 @@ public final class StartupSmokeTest {
             scenario.onActivity(activity -> {
                 assertNotNull(activity.findViewById(R.id.preview_frame));
                 assertNotNull(activity.findViewById(R.id.surface_container));
+                assertNotNull(activity.findViewById(R.id.camera_preview_stream));
                 assertNotNull(activity.findViewById(R.id.view_finder_overlay));
                 assertNotNull(activity.findViewById(R.id.button_video_rec));
                 assertNotNull(activity.findViewById(R.id.project_name));
