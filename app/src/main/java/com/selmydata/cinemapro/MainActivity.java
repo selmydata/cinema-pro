@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
     private TouchAutoFocusView touchFocusView;
     private int selectedFrameGuideIndex = SonyGlobalMenuDialog.GUIDE_16_9;
     private static final float[] FRAME_GUIDE_RATIOS = {
-            0f, 2.39f, 16f / 9f, 4f / 3f, 1f
+            2.39f, 2f, 16f / 9f, 4f / 3f, 0f
     };
     private TextView projectNameView;
     private TextView clipValueView;
@@ -775,31 +775,39 @@ public final class MainActivity extends Activity {
         boolean histogramEnabled = finderOverlayViews != null
                 && finderOverlayViews.histogram != null
                 && finderOverlayViews.histogram.getVisibility() == View.VISIBLE;
-        SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, histogramEnabled,
+        boolean gridEnabled = finderOverlayViews != null
+                && finderOverlayViews.grid != null
+                && finderOverlayViews.grid.getVisibility() == View.VISIBLE;
+        SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, gridEnabled, histogramEnabled,
                 new SonyGlobalMenuDialog.Listener() {
                     @Override public void onAction(int action) {
                         if (action == SonyGlobalMenuDialog.ACTION_PROJECT_NAME) editProjectName();
                         else if (action == SonyGlobalMenuDialog.ACTION_RESCAN_CAMERAS) restartDiscovery();
                         else if (action == SonyGlobalMenuDialog.ACTION_RESET_SETTINGS) resetCurrentCameraSettings();
-                        else if (action == SonyGlobalMenuDialog.ACTION_TOGGLE_HISTOGRAM) toggleHistogram();
                     }
 
                     @Override public void onFrameGuideSelected(int selection) {
                         applyFrameGuideSelection(selection);
                     }
+
+                    @Override public void onGridChanged(boolean enabled) {
+                        if (finderOverlayViews != null && finderOverlayViews.grid != null) {
+                            finderOverlayViews.grid.setVisibility(enabled ? View.VISIBLE : View.INVISIBLE);
+                        }
+                    }
+
+                    @Override public void onHistogramChanged(boolean enabled) {
+                        if (finderOverlayViews != null && finderOverlayViews.histogram != null) {
+                            finderOverlayViews.histogram.setVisibility(
+                                    enabled ? View.VISIBLE : View.INVISIBLE);
+                        }
+                    }
                 });
     }
 
-    private void toggleHistogram() {
-        if (finderOverlayViews == null || finderOverlayViews.histogram == null) return;
-        finderOverlayViews.histogram.setVisibility(
-                finderOverlayViews.histogram.getVisibility() == View.VISIBLE
-                        ? View.INVISIBLE : View.VISIBLE);
-    }
-
     private void applyFrameGuideSelection(int selection) {
-        selectedFrameGuideIndex = Math.max(SonyGlobalMenuDialog.GUIDE_OFF,
-                Math.min(SonyGlobalMenuDialog.GUIDE_1_1, selection));
+        selectedFrameGuideIndex = Math.max(SonyGlobalMenuDialog.GUIDE_239,
+                Math.min(SonyGlobalMenuDialog.GUIDE_OFF, selection));
         if (finderOverlayViews == null || !(finderOverlayViews.frame instanceof FrameLineView)) return;
         FrameLineView frame = (FrameLineView) finderOverlayViews.frame;
         if (selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF) {
