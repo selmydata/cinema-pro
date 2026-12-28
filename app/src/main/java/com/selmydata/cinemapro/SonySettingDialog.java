@@ -1,124 +1,239 @@
 package com.selmydata.cinemapro;
 
 import android.app.Activity;
-import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** Uses Sony's recovered settings-dialog shell for Camera2-backed setting pickers. */
+/**
+ * Sony-style full-screen setting overlay with a five-row centre-snapping picker.
+ * It deliberately uses the recovered dialog frame instead of an Android popup.
+ */
 final class SonySettingDialog {
     interface OnApply {
         void onApply(int index);
     }
 
+    private static final String OVERLAY_TAG = "cinema-pro-setting-overlay";
+    private static final int ROW_COUNT = 5;
+    private static final long SETTLE_DELAY_MS = 110L;
+
     private SonySettingDialog() {}
 
     static void show(Activity activity, String title, List<String> options,
                      int selectedIndex, OnApply onApply) {
-        if (activity == null || activity.isFinishing() || options == null || options.isEmpty()) {
-            return;
+        if (activity == null || activity.isFinishing() || options == null
+                || options.isEmpty()) return;
+
+        FrameLayout host = activity.findViewById(R.id.control_frame);
+        if (host == null) return;
+
+        View previous = host.findViewWithTag(OVERLAY_TAG);
+        if (previous != null) host.removeView(previous);
+
+        View overlay = LayoutInflater.from(activity).inflate(
+                R.layout.dialog_setting_base, host, false);
+        overlay.setTag(OVERLAY_TAG);
+        host.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView titleView = overlay.findViewById(R.id.top_title);
+        FrameLayout content = overlay.findViewById(R.id.custom_content);
+        View actions = overlay.findViewById(R.id.setting_view);
+        View cancel = overlay.findViewById(R.id.alt_button);
+        View confirm = overlay.findViewById(R.id.ok_button);
+
+        if (titleView != null) titleView.setText(title);
+        // Sony's picker commits the value when the drum settles; it has no
+        // separate SET/CANCEL button row.
+        if (actions != null) actions.setVisibility(View.GONE);
+        if (cancel != null) cancel.setVisibility(View.GONE);
+        if (confirm != null) confirm.setVisibility(View.GONE);
+
+        int densityDpi = activity.getResources().getDisplayMetrics().densityDpi;
+        int selectorHeightRes = densityDpi > 420
+                ? R.dimen.cinema_pro_dialog_selector_height_density_larger_than_420
+                : R.dimen.cinema_pro_dialog_selector_height_density_no_larger_than_420;
+        int selectorHeight = activity.getResources().getDimensionPixelSize(selectorHeightRes);
+        int rowHeight = Math.max(1, selectorHeight / ROW_COUNT);
+        if (content != null) {
+            content.setMinimumHeight(selectorHeight);
+            content.setBackgroundColor(Color.BLACK);
         }
 
-        Dialog dialog = new Dialog(activity);
-        View root = LayoutInflater.from(activity).inflate(
-                R.layout.dialog_setting_content, null, false);
-        TextView titleView = root.findViewById(R.id.top_title);
-        FrameLayout content = root.findViewById(R.id.custom_content);
-        TextView ok = root.findViewById(R.id.ok_button);
-        TextView cancel = root.findViewById(R.id.alt_button);
-        titleView.setText(title);
+        FrameLayout wheel = new FrameLayout(activity);
+        wheel.setBackgroundColor(Color.BLACK);
+        content.addView(wheel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Fixed centre band; option rows scroll beneath it.
+        View centreBand = new View(activity);
+        centreBand.setBackgroundColor(activity.getColor(R.color.setting_picker_center_color));
+        centreBand.setClickable(false);
+        FrameLayout.LayoutParams bandParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.CENTER_VERTICAL);
+        wheel.addView(centreBand, bandParams);
 
         ScrollView scroll = new ScrollView(activity);
-        scroll.setFillViewport(true);
+        scroll.setFillViewport(false);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setClipToPadding(false);
+        wheel.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
         LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
-        rows.setPadding(0, dp(activity, 6), 0, dp(activity, 6));
+        rows.setPadding(0, rowHeight * 2, 0, rowHeight * 2);
         scroll.addView(rows, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
-        content.addView(scroll, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
 
-        final int[] pending = {Math.max(0, Math.min(selectedIndex, options.size() - 1))};
-        final TextView[] rowViews = new TextView[options.size()];
+        int initial = clamp(selectedIndex, 0, options.size() - 1);
+        List<View> rowViews = new ArrayList<>();
+        List<TextView> labels = new ArrayList<>();
+        List<ImageView> indicators = new ArrayList<>();
+
         for (int i = 0; i < options.size(); i++) {
             final int index = i;
-            TextView row = new TextView(activity);
-            row.setText(options.get(i));
+            LinearLayout row = new LinearLayout(activity);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(activity, 18), 0, dp(activity, 18), 0);
-            row.setTextSize(14f);
-            row.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            row.setMinHeight(dp(activity, 46));
-            row.setBackgroundResource(R.drawable.button_background_color_flat);
-            rows.addView(row, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 46)));
-            View divider = new View(activity);
-            divider.setBackgroundColor(0x55333333);
-            rows.addView(divider, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 1)));
-            rowViews[i] = row;
-            row.setOnClickListener(v -> {
-                pending[0] = index;
-                updateSelection(rowViews, pending[0]);
-            });
-        }
-        updateSelection(rowViews, pending[0]);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(dp(activity, 10), 0, dp(activity, 10), 0);
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setContentDescription(options.get(i));
 
-        ok.setText(activity.getString(R.string.cinema_rec_2nd_button_set_txt));
-        cancel.setText(activity.getString(R.string.cinema_rec_2nd_button_cancel_txt));
-        cancel.setVisibility(View.VISIBLE);
-        cancel.setOnClickListener(v -> dialog.dismiss());
-        ok.setOnClickListener(v -> {
-            if (onApply != null) onApply.onApply(pending[0]);
-            dialog.dismiss();
+            ImageView indicator = new ImageView(activity);
+            int indicatorSize = activity.getResources().getDimensionPixelSize(
+                    R.dimen.cinema_pro_setting_indicator_size);
+            LinearLayout.LayoutParams indicatorParams = new LinearLayout.LayoutParams(
+                    indicatorSize, indicatorSize);
+            indicatorParams.setMarginEnd(dp(activity, 6));
+            row.addView(indicator, indicatorParams);
+
+            TextView label = new TextView(activity);
+            label.setText(options.get(i));
+            label.setTextAppearance(activity, R.style.TextAppearanceCinemaProSettingPickerValue);
+            label.setSingleLine(true);
+            label.setGravity(Gravity.CENTER);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(label, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+            rows.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, rowHeight));
+            rowViews.add(row);
+            labels.add(label);
+            indicators.add(indicator);
+
+            row.setOnClickListener(v -> scroll.smoothScrollTo(0, index * rowHeight));
+        }
+
+        View endSpacer = new View(activity);
+        rows.addView(endSpacer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0));
+
+        Handler handler = new Handler(Looper.getMainLooper());
+        final int[] appliedIndex = {initial};
+        final Runnable[] settleTask = new Runnable[1];
+
+        Runnable updateAppearance = () -> {
+            int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
+                    0, options.size() - 1);
+            for (int i = 0; i < labels.size(); i++) {
+                int distance = Math.abs(i - centred);
+                TextView label = labels.get(i);
+                ImageView indicator = indicators.get(i);
+                if (distance == 0) {
+                    label.setTextColor(activity.getColor(R.color.cinema_pro_text_color_activated));
+                    label.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    label.setAlpha(1f);
+                    indicator.setImageResource(R.drawable.cine_rec_setting_indicator_black_icn);
+                } else {
+                    label.setTextColor(distance == 1
+                            ? activity.getColor(R.color.cinema_pro_text_color_primary)
+                            : activity.getColor(R.color.cinema_pro_text_color_secondary));
+                    label.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+                    label.setAlpha(distance == 1 ? 0.92f : 0.68f);
+                    indicator.setImageResource(R.drawable.cine_rec_setting_indicator_white_icn);
+                }
+            }
+        };
+
+        settleTask[0] = () -> {
+            int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight),
+                    0, options.size() - 1);
+            int targetY = centred * rowHeight;
+            if (Math.abs(scroll.getScrollY() - targetY) > 1) {
+                scroll.smoothScrollTo(0, targetY);
+                return;
+            }
+            updateAppearance.run();
+            if (centred != appliedIndex[0]) {
+                appliedIndex[0] = centred;
+                if (onApply != null) onApply.onApply(centred);
+            }
+        };
+
+        scroll.setOnScrollChangeListener((View v, int x, int y, int oldX, int oldY) -> {
+            updateAppearance.run();
+            handler.removeCallbacks(settleTask[0]);
+            handler.postDelayed(settleTask[0], SETTLE_DELAY_MS);
         });
 
-        dialog.setContentView(root);
-        dialog.setCancelable(true);
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            WindowManager.LayoutParams attrs = window.getAttributes();
-            attrs.dimAmount = 0.68f;
-            attrs.gravity = Gravity.CENTER;
-            attrs.width = Math.min(dp(activity, 460),
-                    activity.getResources().getDisplayMetrics().widthPixels - dp(activity, 28));
-            attrs.height = Math.min(dp(activity, 340),
-                    activity.getResources().getDisplayMetrics().heightPixels - dp(activity, 24));
-            window.setAttributes(attrs);
-        }
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(
-                    Math.min(dp(activity, 460),
-                            activity.getResources().getDisplayMetrics().widthPixels - dp(activity, 28)),
-                    Math.min(dp(activity, 340),
-                            activity.getResources().getDisplayMetrics().heightPixels - dp(activity, 24)));
-        }
+        // Dismiss by touching outside the right-hand picker pane.
+        View.OnClickListener dismiss = v -> {
+            handler.removeCallbacks(settleTask[0]);
+            if (overlay.getParent() instanceof ViewGroup) {
+                ((ViewGroup) overlay.getParent()).removeView(overlay);
+            }
+        };
+        View left = overlay.findViewById(R.id.left);
+        View centre = overlay.findViewById(R.id.center);
+        View bottom = overlay.findViewById(R.id.bottom);
+        View viewfinder = overlay.findViewById(R.id.view_finder_area);
+        if (left != null) left.setOnClickListener(dismiss);
+        if (centre != null) centre.setOnClickListener(dismiss);
+        if (bottom != null) bottom.setOnClickListener(dismiss);
+        if (viewfinder != null) viewfinder.setOnClickListener(dismiss);
+
+        overlay.setFocusableInTouchMode(true);
+        overlay.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                dismiss.onClick(v);
+                return true;
+            }
+            return false;
+        });
+
+        scroll.post(() -> {
+            scroll.scrollTo(0, initial * rowHeight);
+            updateAppearance.run();
+        });
+        overlay.requestFocus();
     }
 
-    private static void updateSelection(TextView[] rows, int selected) {
-        for (int i = 0; i < rows.length; i++) {
-            boolean active = i == selected;
-            rows[i].setTextColor(active ? 0xFFFFAA00 : 0xFFE6E6E6);
-            rows[i].setTypeface(Typeface.create("sans-serif",
-                    active ? Typeface.BOLD : Typeface.NORMAL));
-            rows[i].setAlpha(active ? 1f : 0.82f);
-        }
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static int dp(Activity activity, int value) {
