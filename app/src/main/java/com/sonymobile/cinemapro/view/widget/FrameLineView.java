@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.View;
 
 import com.selmydata.cinemapro.R;
@@ -45,7 +46,17 @@ public final class FrameLineView extends View {
 
     private static float getDimenInteger(Context c, String name, int fallback) {
         int id = c.getResources().getIdentifier(name, "integer", c.getPackageName());
-        return id == 0 ? fallback / 100f : c.getResources().getInteger(id) / 100f;
+        if (id == 0) return fallback / 100f;
+
+        TypedValue value = new TypedValue();
+        c.getResources().getValue(id, value, true);
+        // The recovered Sony resource stores a floating-point ratio despite
+        // being declared as an integer. Resources.getInteger() rejects TYPE_FLOAT.
+        if (value.type == TypedValue.TYPE_FLOAT) return value.getFloat();
+        if (value.type >= TypedValue.TYPE_FIRST_INT && value.type <= TypedValue.TYPE_LAST_INT) {
+            return value.data / 100f;
+        }
+        return fallback / 100f;
     }
 
     private static int getColor(Context c, String name, int fallback) {
