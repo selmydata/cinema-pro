@@ -1052,7 +1052,9 @@ public final class MainActivity extends Activity {
         boolean show = finderOverlayViews.grid.getVisibility() != View.VISIBLE;
         finderOverlayViews.grid.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
         if (finderOverlayViews.frame != null) {
-            finderOverlayViews.frame.setVisibility(View.VISIBLE);
+            finderOverlayViews.frame.setVisibility(
+                    selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF
+                            ? View.INVISIBLE : View.VISIBLE);
         }
         toast(show ? "GRID ON" : "GRID OFF");
     }
