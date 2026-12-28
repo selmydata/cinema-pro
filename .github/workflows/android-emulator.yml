@@ -74,7 +74,28 @@ jobs:
             adb devices -l
             timeout 90s adb -s emulator-5556 wait-for-device
             test "$(adb -s emulator-5556 get-state)" = "device"
-            timeout 180s bash -c 'until [ "$(adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 3; done'
+            # TCG software emulation can take several minutes to finish first boot.
+            # Poll quietly, report progress, and dump diagnostics if Android never boots.
+            boot_deadline=$((SECONDS + 600))
+            boot_complete=""
+            while (( SECONDS < boot_deadline )); do
+              boot_complete="$(adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)"
+              if [[ "$boot_complete" == "1" ]]; then
+                break
+              fi
+              if (( SECONDS % 30 < 3 )); then
+                echo "Waiting for Android boot completion (sys.boot_completed='${boot_complete:-empty}')..."
+                adb -s emulator-5556 get-state || true
+              fi
+              sleep 3
+            done
+            if [[ "$boot_complete" != "1" ]]; then
+              echo "::error::Android emulator did not finish booting within 600 seconds."
+              adb devices -l || true
+              adb -s emulator-5556 shell getprop || true
+              adb -s emulator-5556 logcat -d -t 1200 || true
+              exit 1
+            fi
             ANDROID_SERIAL=emulator-5556 ./gradlew --no-daemon --stacktrace --max-workers=2 :app:connectedDebugAndroidTest
 
             # Capture the real app UI at a landscape size close to the supplied screenshot.
