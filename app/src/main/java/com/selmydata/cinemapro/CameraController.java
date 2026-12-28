@@ -61,6 +61,7 @@ public final class CameraController {
      * for which Camera2 exposes usable video output metadata.
      */
     public List<String> getAvailableLensIds() {
+        if (cameraManager == null) return Collections.emptyList();
         Set<String> available = new LinkedHashSet<>();
 
         try {
