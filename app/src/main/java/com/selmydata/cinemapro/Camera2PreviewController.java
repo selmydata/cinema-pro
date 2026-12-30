@@ -31,6 +31,7 @@ import java.util.concurrent.Executor;
  */
 final class Camera2PreviewController implements AutoCloseable {
     interface Listener {
+        void onPreviewSizeResolved(Size actualSize);
         void onStarted();
         void onError(String message);
     }
@@ -116,6 +117,11 @@ final class Camera2PreviewController implements AutoCloseable {
                     return;
                 }
                 texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
+                main.post(() -> {
+                    if (!closed && request == generation && listener != null) {
+                        listener.onPreviewSizeResolved(size);
+                    }
+                });
                 surface = new Surface(texture);
 
                 manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
@@ -449,14 +455,29 @@ final class Camera2PreviewController implements AutoCloseable {
                 if (size.equals(requested)) return size;
             }
         }
+
+        double targetRatio = requested == null ? 16d / 9d
+                : requested.getWidth() / (double) requested.getHeight();
+        long targetArea = requested == null ? 1920L * 1080L
+                : (long) requested.getWidth() * requested.getHeight();
+
         Size best = null;
-        long bestScore = Long.MAX_VALUE;
+        double bestRatioError = Double.MAX_VALUE;
+        long bestAreaError = Long.MAX_VALUE;
         for (Size size : sizes) {
             if (size.getWidth() < 320 || size.getHeight() < 240) continue;
-            long score = Math.abs((long) size.getWidth() * size.getHeight() - 1920L * 1080L);
-            if (score < bestScore) {
+            double ratio = size.getWidth() / (double) size.getHeight();
+            double ratioError = Math.abs(ratio - targetRatio);
+            long area = (long) size.getWidth() * size.getHeight();
+            long areaError = Math.abs(area - targetArea);
+
+            // Preserve the selected framing ratio before optimizing resolution.
+            if (ratioError < bestRatioError - 0.000001d
+                    || (Math.abs(ratioError - bestRatioError) <= 0.000001d
+                    && areaError < bestAreaError)) {
                 best = size;
-                bestScore = score;
+                bestRatioError = ratioError;
+                bestAreaError = areaError;
             }
         }
         return best;
