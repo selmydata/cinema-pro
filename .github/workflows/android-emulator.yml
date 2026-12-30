@@ -189,19 +189,6 @@ jobs:
           ps -ef | grep -E '[e]mulator|[q]emu-system' || true
           exit 1
 
-      - name: Run Android instrumentation tests
-        shell: bash
-        timeout-minutes: 18
-        env:
-          ANDROID_SERIAL: emulator-5554
-        run: |
-          set -euo pipefail
-          adb devices -l
-          test "$(timeout 10s adb -s "$ANDROID_SERIAL" get-state)" = "device"
-          timeout --signal=TERM --kill-after=30s 15m \
-            ./gradlew --no-daemon --stacktrace --max-workers=2 \
-            :app:connectedDebugAndroidTest
-
       - name: Capture the app in the Sony landscape workspace
         if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
         shell: bash
@@ -238,6 +225,20 @@ jobs:
             cinema-pro-ui.png
           if-no-files-found: error
           retention-days: 14
+
+      - name: Run Android instrumentation tests
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
+        shell: bash
+        timeout-minutes: 18
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          set -euo pipefail
+          adb devices -l
+          test "$(timeout 10s adb -s "$ANDROID_SERIAL" get-state)" = "device"
+          timeout --signal=TERM --kill-after=30s 15m \
+            ./gradlew --no-daemon --stacktrace --max-workers=2 \
+            :app:connectedDebugAndroidTest
 
       - name: Collect emulator diagnostics
         if: always()
