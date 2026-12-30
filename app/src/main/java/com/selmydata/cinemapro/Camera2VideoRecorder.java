@@ -12,6 +12,8 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.media.MediaRecorder;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.NoiseSuppressor;
 import android.os.Build;
@@ -42,6 +44,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     private final Context appContext;
     private final CameraManager manager;
+    private final AudioManager audioManager;
     private final HandlerThread thread = new HandlerThread("CinemaPro-Camera2Recorder");
     private final Handler worker;
     private final Handler main = new Handler(android.os.Looper.getMainLooper());
@@ -62,6 +65,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private Range<Integer> requestedFpsRange;
     private boolean highSpeedRecording;
     private boolean requestedNoiseSuppression;
+    private int requestedAudioDeviceId = -1;
     private final Runnable audioLevelPoll = new Runnable() {
         @Override public void run() {
             if (!recording || closed || recorder == null) return;
@@ -82,6 +86,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     Camera2VideoRecorder(Context context) {
         appContext = context.getApplicationContext();
         manager = (CameraManager) appContext.getSystemService(Context.CAMERA_SERVICE);
+        audioManager = (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
         thread.start();
         worker = new Handler(thread.getLooper());
     }
@@ -96,13 +101,14 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     void start(CameraController.LensCandidate lens, TextureView view,
                Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
-               boolean noiseSuppression, Listener listener) {
+               boolean noiseSuppression, int audioDeviceId, Listener listener) {
         if (closed || recording || preparing) return;
         preparing = true;
         this.listener = listener;
         requestedVideoSize = requestedSize;
         requestedFpsRange = fpsRange;
         requestedNoiseSuppression = noiseSuppression;
+        requestedAudioDeviceId = audioDeviceId;
         highSpeedRecording = highSpeed && !lens.physical
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
         if (highSpeed && !highSpeedRecording) {
@@ -146,8 +152,9 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
             texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
             previewSurface = new Surface(texture);
+            AudioDeviceInfo preferredInput = findPreferredInput(requestedAudioDeviceId);
             recorder = createRecorder(size, outputFile,
-                    requestedFpsRange == null ? 30 : requestedFpsRange.getUpper());
+                    requestedFpsRange == null ? 30 : requestedFpsRange.getUpper(), preferredInput);
             if (requestedNoiseSuppression) configureNoiseSuppression(recorder);
             recorderSurface = recorder.getSurface();
 
@@ -178,10 +185,28 @@ final class Camera2VideoRecorder implements AutoCloseable {
         }
     }
 
-    private MediaRecorder createRecorder(Size size, File file, int frameRate) throws IOException {
+    private AudioDeviceInfo findPreferredInput(int deviceId) {
+        if (deviceId < 0) return null;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || audioManager == null) {
+            postAudioProcessingWarning("Custom microphone routing requires Android 9 or newer; using the system default.");
+            return null;
+        }
+        for (AudioDeviceInfo device : audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+            if (device.getId() == deviceId) return device;
+        }
+        postAudioProcessingWarning("The selected microphone is no longer connected; using the system default.");
+        return null;
+    }
+
+    private MediaRecorder createRecorder(Size size, File file, int frameRate,
+                                         AudioDeviceInfo preferredInput) throws IOException {
         MediaRecorder value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 ? new MediaRecorder(appContext) : new MediaRecorder();
         value.setAudioSource(MediaRecorder.AudioSource.MIC);
+        if (preferredInput != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                && !value.setPreferredDevice(preferredInput)) {
+            postAudioProcessingWarning("The selected microphone could not be applied; using the system default.");
+        }
         value.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         value.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         value.setOutputFile(file.getAbsolutePath());
