@@ -199,7 +199,7 @@ public final class ClipBillboardView extends LinearLayout {
         } catch (RuntimeException e) {
             return null;
         } finally {
-            try { retriever.release(); } catch (RuntimeException ignored) {}
+            try { retriever.release(); } catch (IOException | RuntimeException ignored) {}
         }
     }
 
