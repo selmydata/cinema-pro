@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
     private TextureView preview;
     private FrameLayout surfaceContainer;
     private TouchAutoFocusView touchFocusView;
-    private int selectedFrameGuideIndex = SonyGlobalMenuDialog.GUIDE_16_9;
+    private int selectedFrameGuideIndex = SonyGlobalMenuDialog.GUIDE_OFF;
     private static final float[] FRAME_GUIDE_RATIOS = {
             2.39f, 2f, 16f / 9f, 4f / 3f, 0f
     };
@@ -138,6 +138,7 @@ public final class MainActivity extends Activity {
     private Range<Integer> selectedFpsRange;
     private Camera2Capabilities.HighSpeedOption selectedHighSpeedOption;
     private Size selectedPreviewSize;
+    private Size actualPreviewStreamSize;
     private boolean started;
     private boolean recording;
     private boolean recordingStarting;
@@ -192,7 +193,7 @@ public final class MainActivity extends Activity {
                 viewFinder.findViewById(R.id.grid_line_view),
                 viewFinder.findViewById(R.id.histogram_view),
                 viewFinder.findViewById(R.id.zoom_slider_view));
-        if (finderOverlayViews.frame != null) finderOverlayViews.frame.setVisibility(View.VISIBLE);
+        applyFrameGuideSelection(selectedFrameGuideIndex);
         surfaceContainer.addOnLayoutChangeListener((v, left, top, right, bottom,
                                                     oldLeft, oldTop, oldRight, oldBottom) ->
                 updatePreviewViewport());
@@ -205,6 +206,8 @@ public final class MainActivity extends Activity {
             displayButton.setOnClickListener(v -> toggleCompositionGrid());
         }
 
+        selectedFrameGuideIndex = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getInt("frame_guide_index", SonyGlobalMenuDialog.GUIDE_OFF);
         projectNameView = controlRoot.findViewById(R.id.project_name);
         clipValueView = controlRoot.findViewById(R.id.clip_value);
         audioLevelWidget = controlRoot.findViewById(R.id.audio_level_widget);
@@ -823,6 +826,8 @@ public final class MainActivity extends Activity {
     private void applyFrameGuideSelection(int selection) {
         selectedFrameGuideIndex = Math.max(SonyGlobalMenuDialog.GUIDE_239,
                 Math.min(SonyGlobalMenuDialog.GUIDE_OFF, selection));
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putInt("frame_guide_index", selectedFrameGuideIndex).apply();
         if (finderOverlayViews == null || !(finderOverlayViews.frame instanceof FrameLineView)) return;
         FrameLineView frame = (FrameLineView) finderOverlayViews.frame;
         if (selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF) {
@@ -855,8 +860,10 @@ public final class MainActivity extends Activity {
         int width = surfaceContainer.getWidth();
         int height = surfaceContainer.getHeight();
         if (width <= 0 || height <= 0) return;
-        float aspect = selectedPreviewSize == null ? 16f / 9f
-                : selectedPreviewSize.getWidth() / (float) selectedPreviewSize.getHeight();
+        Size geometrySize = actualPreviewStreamSize != null
+                ? actualPreviewStreamSize : selectedPreviewSize;
+        float aspect = geometrySize == null ? 16f / 9f
+                : geometrySize.getWidth() / (float) geometrySize.getHeight();
         Rect viewport = calculatePreviewViewport(width, height, aspect);
 
         ViewGroup.LayoutParams rawPreviewParams = preview.getLayoutParams();
@@ -1096,9 +1103,15 @@ public final class MainActivity extends Activity {
     }
 
     private void startSelectedPreview() {
+        actualPreviewStreamSize = null;
         updatePreviewViewport();
         if (selected == null || preview == null || !preview.isAvailable()) return;
         previewController.start(selected, preview, new Camera2PreviewController.Listener() {
+            @Override public void onPreviewSizeResolved(Size actualSize) {
+                actualPreviewStreamSize = actualSize;
+                updatePreviewViewport();
+            }
+
             @Override public void onStarted() {
 
             }
