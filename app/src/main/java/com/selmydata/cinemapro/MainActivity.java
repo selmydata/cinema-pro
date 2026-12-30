@@ -55,6 +55,7 @@ import com.sonymobile.cinemapro.view.widget.FrameLineView;
 import com.sonymobile.cinemapro.view.widget.GridLineView;
 import com.sonymobile.cinemapro.view.widget.TouchAutoFocusView;
 import com.sonymobile.cinemapro.view.widget.ZoomView;
+import com.sonymobile.cinemapro.view.widget.SpiritLevelView;
 import com.sonymobile.cinemapro.view.widget.MeteredManualView;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
@@ -171,6 +172,9 @@ public final class MainActivity extends Activity {
     private boolean meteredManualEnabled;
     private boolean levelEnabled = true;
     private boolean stabilizerEnabled;
+    private boolean gridEnabled;
+    private boolean displayOverlaysVisible = true;
+    private boolean windFilterEnabled;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -238,7 +242,7 @@ public final class MainActivity extends Activity {
         }
         View displayButton = controlRoot.findViewById(R.id.disp);
         if (displayButton != null) {
-            displayButton.setOnClickListener(v -> toggleCompositionGrid());
+            displayButton.setOnClickListener(v -> toggleDisplayOverlays());
         }
 
         selectedFrameGuideIndex = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -250,15 +254,19 @@ public final class MainActivity extends Activity {
         stabilizerEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("stabilizer_enabled", false);
         applyFrameGuideSelection(selectedFrameGuideIndex);
-        boolean gridEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+        gridEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("grid_enabled", false);
+        windFilterEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("wind_filter_enabled", false);
         if (finderOverlayViews != null && finderOverlayViews.grid != null) {
             finderOverlayViews.grid.setVisibility(gridEnabled ? View.VISIBLE : View.INVISIBLE);
         }
         spiritLevelView = controlRoot.findViewById(R.id.spirit_level);
         if (spiritLevelView != null) spiritLevelView.setVisibility(levelEnabled ? View.VISIBLE : View.GONE);
+        if (audioLevelWidget != null) audioLevelWidget.setOnClickListener(v -> showAudioSettings());
         if (meteredManualView != null) {
-            meteredManualView.setVisibility(meteredManualEnabled ? View.VISIBLE : View.GONE);
+            meteredManualView.setVisibility(meteredManualEnabled && displayOverlaysVisible
+                    ? View.VISIBLE : View.GONE);
         }
         projectNameView = controlRoot.findViewById(R.id.project_name);
         clipValueView = controlRoot.findViewById(R.id.clip_value);
@@ -1013,7 +1021,7 @@ public final class MainActivity extends Activity {
                 && finderOverlayViews.grid != null
                 && finderOverlayViews.grid.getVisibility() == View.VISIBLE;
         SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, gridEnabled,
-                meteredManualEnabled, levelEnabled, stabilizerEnabled,
+                meteredManualEnabled, levelEnabled, stabilizerEnabled, windFilterEnabled,
                 new SonyGlobalMenuDialog.Listener() {
                     @Override public void onAction(int action) {
                         if (action == SonyGlobalMenuDialog.ACTION_OPEN_PROJECT) {
@@ -1021,11 +1029,9 @@ public final class MainActivity extends Activity {
                         } else if (action == SonyGlobalMenuDialog.ACTION_CINEMA_LIBRARY) {
                             showCinemaLibrary();
                         } else if (action == SonyGlobalMenuDialog.ACTION_LEVEL_CALIBRATION) {
-                            toast("Level calibration is not available on this device yet");
-                        } else if (action == SonyGlobalMenuDialog.ACTION_WIND_FILTER) {
-                            toast("Intelligent wind filtering is not exposed by this Camera2 device");
+                            showLevelCalibration();
                         } else if (action == SonyGlobalMenuDialog.ACTION_TUTORIAL) {
-                            toast("The original Cinema Pro tutorial is not bundled with this port");
+                            showTutorial();
                         }
                     }
 
@@ -1034,8 +1040,10 @@ public final class MainActivity extends Activity {
                     }
 
                     @Override public void onGridChanged(boolean enabled) {
+                        gridEnabled = enabled;
                         if (finderOverlayViews != null && finderOverlayViews.grid != null) {
-                            finderOverlayViews.grid.setVisibility(enabled ? View.VISIBLE : View.INVISIBLE);
+                            finderOverlayViews.grid.setVisibility(displayOverlaysVisible && enabled
+                                    ? View.VISIBLE : View.INVISIBLE);
                         }
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("grid_enabled", enabled).apply();
@@ -1051,7 +1059,8 @@ public final class MainActivity extends Activity {
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("metered_manual", meteredManualEnabled).apply();
                         if (meteredManualView != null) {
-                            meteredManualView.setVisibility(meteredManualEnabled ? View.VISIBLE : View.GONE);
+                            meteredManualView.setVisibility(meteredManualEnabled && displayOverlaysVisible
+                                    ? View.VISIBLE : View.GONE);
                             meteredManualView.setProgress(50);
                         }
                     }
@@ -1064,6 +1073,14 @@ public final class MainActivity extends Activity {
                             spiritLevelView.setVisibility(enabled && !recording
                                     ? View.VISIBLE : View.GONE);
                         }
+                    }
+
+                    @Override public void onWindFilterChanged(boolean enabled) {
+                        windFilterEnabled = enabled;
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("wind_filter_enabled", enabled).apply();
+                        toast(enabled ? "Noise reduction enabled for the next recording"
+                                : "Noise reduction disabled");
                     }
 
                     @Override public void onStabilizerChanged(boolean enabled) {
@@ -1082,6 +1099,62 @@ public final class MainActivity extends Activity {
                 });
     }
 
+    private void showLevelCalibration() {
+        if (!(spiritLevelView instanceof SpiritLevelView)
+                || !((SpiritLevelView) spiritLevelView).isCalibrationAvailable()) {
+            toast("This device does not expose a rotation-vector sensor");
+            return;
+        }
+        SpiritLevelView level = (SpiritLevelView) spiritLevelView;
+        new AlertDialog.Builder(this)
+                .setTitle("Level calibration")
+                .setMessage("Place the device in the desired horizontal position, then calibrate. "
+                        + "The current orientation becomes the new zero reference.")
+                .setPositiveButton("Calibrate", (dialog, which) -> {
+                    if (level.calibrateToCurrentOrientation()) toast("Level calibrated");
+                    else toast("Level calibration is unavailable");
+                })
+                .setNeutralButton("Reset", (dialog, which) -> {
+                    level.resetCalibration();
+                    toast("Level calibration reset");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showTutorial() {
+        new AlertDialog.Builder(this)
+                .setTitle("Cinema Pro · Tips")
+                .setMessage("PROJECT SETTINGS\nSet resolution and project frame rate before recording.\n\n"
+                        + "CLIP SETTINGS\nLook changes the camera tone map; FPS sets capture rate. "
+                        + "Lens selects a discovered camera. ISO and Shutter require manual sensor "
+                        + "support. WB and Focus depend on the selected camera's Camera2 capabilities.\n\n"
+                        + "VIEWFINDER\nTap DISP to hide or show frame lines, grid lines, and Metered Manual "
+                        + "together. Tap Grab to save a still. Pinch to zoom and tap the preview to focus "
+                        + "when supported.\n\nRECORDING\nTap REC to start or stop a clip. Your clips and "
+                        + "grabbed stills appear in the thumbnail strip and All files.\n\n"
+                        + "DEVICE SUPPORT\nUnavailable controls are disabled when the selected camera "
+                        + "does not expose the required Camera2 capability.")
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void showAudioSettings() {
+        new AlertDialog.Builder(this)
+                .setTitle("Audio settings")
+                .setMessage("Noise reduction uses Android's NoiseSuppressor when the device provides it. "
+                        + "It is a generic noise-reduction effect, not Sony's proprietary wind filter, "
+                        + "and applies to the next recording.")
+                .setMultiChoiceItems(new CharSequence[]{"Enable noise reduction"},
+                        new boolean[]{windFilterEnabled}, (dialog, which, checked) -> {
+                            windFilterEnabled = checked;
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                    .putBoolean("wind_filter_enabled", checked).apply();
+                        })
+                .setPositiveButton("Done", null)
+                .show();
+    }
+
     private void applyFrameGuideSelection(int selection) {
         selectedFrameGuideIndex = Math.max(SonyGlobalMenuDialog.GUIDE_239,
                 Math.min(SonyGlobalMenuDialog.GUIDE_OFF, selection));
@@ -1089,7 +1162,7 @@ public final class MainActivity extends Activity {
                 .putInt("frame_guide_index", selectedFrameGuideIndex).apply();
         if (finderOverlayViews == null || !(finderOverlayViews.frame instanceof FrameLineView)) return;
         FrameLineView frame = (FrameLineView) finderOverlayViews.frame;
-        if (selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF) {
+        if (selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF || !displayOverlaysVisible) {
             frame.setVisibility(View.INVISIBLE);
         } else {
             frame.setAspectRatio(FRAME_GUIDE_RATIOS[selectedFrameGuideIndex]);
@@ -1484,6 +1557,8 @@ public final class MainActivity extends Activity {
         File file = new File(folder, "CinemaPro-" + System.currentTimeMillis() + ".jpg");
         try (FileOutputStream output = new FileOutputStream(file)) {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output);
+            if (clipBillboardView != null) clipBillboardView.refreshClips();
+            if (memoryView != null) memoryView.updateAvailableSpace();
             toast("Still saved: " + file.getName());
         } catch (IOException e) {
             Log.e(TAG, "Still capture failed", e);
@@ -1523,7 +1598,7 @@ public final class MainActivity extends Activity {
         recordingFrameRate = recordingFps == null ? 30 : recordingFps.getUpper();
         boolean highSpeed = selectedHighSpeedOption != null;
         previewController.stopPreview(() -> videoRecorder.start(selected, preview,
-                recordingSize, recordingFps, highSpeed,
+                recordingSize, recordingFps, highSpeed, windFilterEnabled,
                 new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recordingStarting = false;
@@ -1658,16 +1733,24 @@ public final class MainActivity extends Activity {
         meteredManualView.setProgress(Math.max(0, Math.min(100, progress)));
     }
 
-    private void toggleCompositionGrid() {
-        if (finderOverlayViews == null || finderOverlayViews.grid == null) return;
-        boolean show = finderOverlayViews.grid.getVisibility() != View.VISIBLE;
-        finderOverlayViews.grid.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
-        if (finderOverlayViews.frame != null) {
-            finderOverlayViews.frame.setVisibility(
-                    selectedFrameGuideIndex == SonyGlobalMenuDialog.GUIDE_OFF
-                            ? View.INVISIBLE : View.VISIBLE);
+    private void toggleDisplayOverlays() {
+        displayOverlaysVisible = !displayOverlaysVisible;
+        if (finderOverlayViews != null) {
+            if (finderOverlayViews.frame != null) {
+                finderOverlayViews.frame.setVisibility(displayOverlaysVisible
+                        && selectedFrameGuideIndex != SonyGlobalMenuDialog.GUIDE_OFF
+                        ? View.VISIBLE : View.INVISIBLE);
+            }
+            if (finderOverlayViews.grid != null) {
+                finderOverlayViews.grid.setVisibility(displayOverlaysVisible && gridEnabled
+                        ? View.VISIBLE : View.INVISIBLE);
+            }
         }
-        toast(show ? "GRID ON" : "GRID OFF");
+        if (meteredManualView != null) {
+            meteredManualView.setVisibility(displayOverlaysVisible && meteredManualEnabled
+                    ? View.VISIBLE : View.GONE);
+        }
+        toast(displayOverlaysVisible ? "DISPLAY OVERLAYS ON" : "DISPLAY OVERLAYS OFF");
     }
 
     private static final class ViewFinderOverlayViews {
