@@ -867,8 +867,10 @@ public final class MainActivity extends Activity {
                             showCinemaLibrary();
                         } else if (action == SonyGlobalMenuDialog.ACTION_LEVEL_CALIBRATION) {
                             toast("Level calibration is not available on this device yet");
-                        } else if (action == SonyGlobalMenuDialog.ACTION_TUTORIAL) {
+                        } else if (action == SonyGlobalMenuDialog.ACTION_WIND_FILTER) {
                             toast("Intelligent wind filtering is not exposed by this Camera2 device");
+                        } else if (action == SonyGlobalMenuDialog.ACTION_TUTORIAL) {
+                            toast("The original Cinema Pro tutorial is not bundled with this port");
                         }
                     }
 
