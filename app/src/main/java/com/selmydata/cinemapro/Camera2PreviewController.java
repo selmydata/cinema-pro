@@ -448,7 +448,7 @@ final class Camera2PreviewController implements AutoCloseable {
         }
     }
 
-    private static Size chooseSize(Size[] sizes, Size requested) {
+    static Size chooseSize(Size[] sizes, Size requested) {
         if (sizes == null || sizes.length == 0) return null;
         if (requested != null) {
             for (Size size : sizes) {
