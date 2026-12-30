@@ -1058,7 +1058,7 @@ public final class MainActivity extends Activity {
         FrameLayout host = findViewById(android.R.id.content);
         if (host == null || host.findViewWithTag(PROJECT_BROWSER_TAG) != null) return;
 
-        View browser = new FrameLayout(this);
+        FrameLayout browser = new FrameLayout(this);
         browser.setTag(PROJECT_BROWSER_TAG);
         browser.setFocusableInTouchMode(true);
         browser.setBackgroundColor(0xFF111116);
