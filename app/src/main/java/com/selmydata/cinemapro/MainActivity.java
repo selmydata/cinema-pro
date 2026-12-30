@@ -14,6 +14,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.graphics.Rect;
+import android.graphics.Matrix;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CaptureRequest;
@@ -650,7 +651,9 @@ public final class MainActivity extends Activity {
             resolutionTile.setValue(formatResolution(selectedPreviewSize));
         }
         if (fpsTile != null && selectedFpsRange != null) {
-            fpsTile.setValue(formatFpsRange(selectedFpsRange));
+            // The Cinema Pro Project FPS tile reports the selected target rate,
+            // not the camera HAL's wider auto-exposure support range.
+            fpsTile.setValue(selectedFpsRange.getUpper() + " FPS");
         }
         if (captureFpsTile != null && capabilities != null) {
             boolean supported = !capabilities.highSpeedOptions.isEmpty();
@@ -958,9 +961,22 @@ public final class MainActivity extends Activity {
         if (caps == null) return null;
         List<Size> sizes = caps.usefulPreviewSizes();
         if (sizes.isEmpty()) return null;
+
+        // Prefer a standard widescreen stream for the Cinema Pro viewfinder.
+        // Some HALs expose only 4:3 preview outputs, so retain a deterministic
+        // highest-resolution fallback and center-crop it at display time.
+        Size bestWidescreen = null;
+        long bestArea = -1L;
         for (Size size : sizes) {
-            if (size.getWidth() == 1920 && size.getHeight() == 1080) return size;
+            double ratio = size.getWidth() / (double) size.getHeight();
+            if (Math.abs(ratio - 16d / 9d) > 0.035d) continue;
+            long area = (long) size.getWidth() * size.getHeight();
+            if (area > bestArea) {
+                bestWidescreen = size;
+                bestArea = area;
+            }
         }
+        if (bestWidescreen != null) return bestWidescreen;
         return sizes.get(sizes.size() - 1);
     }
 
@@ -1084,49 +1100,66 @@ public final class MainActivity extends Activity {
         int width = surfaceContainer.getWidth();
         int height = surfaceContainer.getHeight();
         if (width <= 0 || height <= 0) return;
+
         Size geometrySize = actualPreviewStreamSize != null
                 ? actualPreviewStreamSize : selectedPreviewSize;
-        float aspect = geometrySize == null ? 16f / 9f
+        float streamAspect = geometrySize == null ? 16f / 9f
                 : geometrySize.getWidth() / (float) geometrySize.getHeight();
-        Rect viewport = calculatePreviewViewport(width, height, aspect);
+        float viewfinderAspect = width / (float) height;
 
+        // The TextureView must occupy the full 21:9 Sony viewfinder. Its buffer
+        // is center-cropped by matrix instead of shrinking the view and leaving
+        // black side bars around a 4:3/16:9 camera stream.
         ViewGroup.LayoutParams rawPreviewParams = preview.getLayoutParams();
         if (rawPreviewParams instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawPreviewParams;
-            if (params.width != viewport.width() || params.height != viewport.height()
+            if (params.width != width || params.height != height
                     || params.gravity != Gravity.CENTER) {
-                params.width = viewport.width();
-                params.height = viewport.height();
+                params.width = width;
+                params.height = height;
                 params.gravity = Gravity.CENTER;
                 preview.setLayoutParams(params);
             }
         }
 
+        Matrix crop = new Matrix();
+        if (viewfinderAspect > streamAspect + 0.001f) {
+            crop.setScale(1f, viewfinderAspect / streamAspect,
+                    width / 2f, height / 2f);
+        } else if (streamAspect > viewfinderAspect + 0.001f) {
+            crop.setScale(streamAspect / viewfinderAspect, 1f,
+                    width / 2f, height / 2f);
+        }
+        preview.setTransform(crop);
+
         if (touchFocusView != null) {
             ViewGroup.LayoutParams rawFocusParams = touchFocusView.getLayoutParams();
             if (rawFocusParams instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawFocusParams;
-                if (params.width != viewport.width() || params.height != viewport.height()
+                if (params.width != width || params.height != height
                         || params.gravity != Gravity.CENTER) {
-                    params.width = viewport.width();
-                    params.height = viewport.height();
+                    params.width = width;
+                    params.height = height;
                     params.gravity = Gravity.CENTER;
                     touchFocusView.setLayoutParams(params);
                 }
             }
-            touchFocusView.setPreviewSize(viewport.width(), viewport.height());
+            touchFocusView.setPreviewSize(width, height);
         }
 
+        // Guides are relative to the visible 21:9 workspace, not the HAL's
+        // intermediate 4:3 or 16:9 buffer dimensions.
         if (finderOverlayViews != null) {
             if (finderOverlayViews.frame instanceof FrameLineView) {
-                ((FrameLineView) finderOverlayViews.frame).setContentAspectRatio(aspect);
+                ((FrameLineView) finderOverlayViews.frame)
+                        .setContentAspectRatio(viewfinderAspect);
                 if (selectedFrameGuideIndex != SonyGlobalMenuDialog.GUIDE_OFF) {
                     ((FrameLineView) finderOverlayViews.frame).setAspectRatio(
                             FRAME_GUIDE_RATIOS[selectedFrameGuideIndex]);
                 }
             }
             if (finderOverlayViews.grid instanceof GridLineView) {
-                ((GridLineView) finderOverlayViews.grid).setAspectRatio(aspect);
+                ((GridLineView) finderOverlayViews.grid).setAspectRatio(viewfinderAspect);
             }
         }
     }

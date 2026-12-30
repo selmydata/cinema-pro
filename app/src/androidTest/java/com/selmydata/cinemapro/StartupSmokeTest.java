@@ -59,12 +59,14 @@ public final class StartupSmokeTest {
             scenario.onActivity(activity -> {
                 ScrollView panel = activity.findViewById(R.id.right);
                 View surface = activity.findViewById(R.id.surface_container);
+                View cameraPreview = activity.findViewById(R.id.camera_preview_stream);
                 View focus = activity.findViewById(R.id.focus_view);
                 View shutter = activity.findViewById(R.id.shutter_view);
                 View zoom = activity.findViewById(R.id.zoom_slider_view);
 
                 assertNotNull("Sony right-hand settings rail is missing", panel);
                 assertNotNull("Sony 21:9 viewfinder surface is missing", surface);
+                assertNotNull("Camera TextureView is missing", cameraPreview);
                 assertNotNull("Focus tile is missing", focus);
                 assertNotNull("Shutter tile is missing", shutter);
                 assertNotNull("Zoom rail is missing from the viewfinder layout", zoom);
@@ -77,6 +79,9 @@ public final class StartupSmokeTest {
                 float previewAspect = surface.getWidth() / (float) Math.max(1, surface.getHeight());
                 assertTrue("Viewfinder aspect is not Sony's 21:9 workspace: " + previewAspect,
                         previewAspect > 2.20f && previewAspect < 2.45f);
+                assertTrue("TextureView leaves black gutters inside the Sony viewfinder",
+                        cameraPreview.getWidth() == surface.getWidth()
+                                && cameraPreview.getHeight() == surface.getHeight());
 
                 Rect focusVisible = new Rect();
                 Rect shutterVisible = new Rect();

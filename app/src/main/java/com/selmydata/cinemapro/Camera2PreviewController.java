@@ -321,6 +321,23 @@ final class Camera2PreviewController implements AutoCloseable {
         return new Rect(left, top, right, bottom);
     }
 
+    private static Rect centerCropToAspect(Rect source, float targetAspect) {
+        if (source == null || source.width() <= 0 || source.height() <= 0
+                || targetAspect <= 0f) return source;
+        float sourceAspect = source.width() / (float) source.height();
+        if (sourceAspect > targetAspect) {
+            int croppedWidth = Math.max(2, Math.round(source.height() * targetAspect));
+            int left = source.centerX() - croppedWidth / 2;
+            return new Rect(left, source.top, left + croppedWidth, source.bottom);
+        }
+        if (sourceAspect < targetAspect) {
+            int croppedHeight = Math.max(2, Math.round(source.width() / targetAspect));
+            int top = source.centerY() - croppedHeight / 2;
+            return new Rect(source.left, top, source.right, top + croppedHeight);
+        }
+        return new Rect(source);
+    }
+
     void setExposureListener(ExposureListener listener) {
         exposureListener = listener;
     }
@@ -426,6 +443,8 @@ final class Camera2PreviewController implements AutoCloseable {
                     || viewWidth <= 0 || viewHeight <= 0) return;
             Rect visibleSensorRegion = currentCropRegion();
             if (visibleSensorRegion == null) return;
+            visibleSensorRegion = centerCropToAspect(visibleSensorRegion,
+                    viewWidth / (float) viewHeight);
             int sensorX = visibleSensorRegion.left
                     + Math.round((x / viewWidth) * visibleSensorRegion.width());
             int sensorY = visibleSensorRegion.top
