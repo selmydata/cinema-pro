@@ -256,4 +256,54 @@ public final class StartupSmokeTest {
         }
     }
 
+
+    @Test
+    public void sonyHomeTileMatrixHasFullWidthLookAndPairedCameraControls() {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                ScrollView settings = activity.findViewById(R.id.right);
+                View look = activity.findViewById(R.id.look_view);
+                View lens = activity.findViewById(R.id.lens_view);
+                View iso = activity.findViewById(R.id.iso_view);
+                View wb = activity.findViewById(R.id.wb_view);
+                View shutter = activity.findViewById(R.id.shutter_view);
+                View focus = activity.findViewById(R.id.focus_view);
+                View iris = activity.findViewById(R.id.iris_view);
+                View clipSettings = activity.findViewById(R.id.clip_setting);
+
+                assertNotNull(settings);
+                assertNotNull(look);
+                assertNotNull(lens);
+                assertNotNull(iso);
+                assertNotNull(wb);
+                assertNotNull(shutter);
+                assertNotNull(focus);
+                assertNotNull(clipSettings);
+
+                assertTrue("Look must span the full settings column",
+                        look.getWidth() >= Math.round(settings.getWidth() * 0.80f));
+                assertNull("Capture FPS must not occupy an empty Sony tile cell",
+                        activity.findViewById(R.id.capture_fps_view));
+                assertEquals("Three paired rows follow Look", 3,
+                        ((android.widget.TableLayout) clipSettings).getChildCount());
+
+                if (iris == null) {
+                    assertTrue("Lens and ISO should share the first paired row",
+                            lens.getParent() == iso.getParent());
+                    assertTrue("WB and Shutter should share the second paired row",
+                            wb.getParent() == shutter.getParent());
+                } else {
+                    assertTrue("Lens and Iris should share the first paired row",
+                            lens.getParent() == iris.getParent());
+                    assertTrue("WB and ISO should share the second paired row",
+                            wb.getParent() == iso.getParent());
+                }
+                assertTrue("Focus belongs in the last row",
+                        focus.getParent() == ((android.widget.TableLayout) clipSettings)
+                                .getChildAt(2));
+            });
+        }
+    }
+
 }
