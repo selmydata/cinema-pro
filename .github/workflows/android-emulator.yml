@@ -90,6 +90,19 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace --max-workers=2 \
+            :app:testDebugUnitTest :app:assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "Debug APK built: $APK"
+          ls -lh "$APK"
+          apksigner verify --verbose --print-certs "$APK"
+          aapt dump badging "$APK" | grep -F "package: name='com.selmydata.cinemapro'"
+
       - name: Create clean API 30 Pixel 2 virtual device
         shell: bash
         run: |
@@ -116,6 +129,7 @@ jobs:
           AVD_CONFIG_EOF
 
       - name: Start emulator and wait for a complete boot
+        id: emulator_boot
         shell: bash
         timeout-minutes: 12
         run: |
@@ -189,11 +203,16 @@ jobs:
             :app:connectedDebugAndroidTest
 
       - name: Capture the app in the Sony landscape workspace
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
         shell: bash
-        timeout-minutes: 3
-        if: success()
+        timeout-minutes: 4
         run: |
           set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          SCREENSHOT="$GITHUB_WORKSPACE/cinema-pro-ui.png"
+          test -s "$APK"
+
+          timeout 60s adb -s "$ANDROID_SERIAL" install -r "$APK"
           timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1536x691
           timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 320
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system accelerometer_rotation 0
@@ -201,9 +220,24 @@ jobs:
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm grant com.selmydata.cinemapro android.permission.CAMERA || true
           timeout 30s adb -s "$ANDROID_SERIAL" shell am force-stop com.selmydata.cinemapro
           timeout 30s adb -s "$ANDROID_SERIAL" shell am start -W -n com.selmydata.cinemapro/.MainActivity
-          sleep 6
-          timeout 15s adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$GITHUB_WORKSPACE/cinema-pro-ui.png"
-          test -s "$GITHUB_WORKSPACE/cinema-pro-ui.png"
+          sleep 8
+          timeout 15s adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$SCREENSHOT"
+          test -s "$SCREENSHOT"
+          file "$SCREENSHOT"
+          file "$SCREENSHOT" | grep -F "PNG image data"
+          echo "UI screenshot captured: $SCREENSHOT"
+          ls -lh "$SCREENSHOT"
+
+      - name: Upload debug APK and UI screenshot
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cinema-pro-api30-debug-apk-and-ui-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            cinema-pro-ui.png
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Collect emulator diagnostics
         if: always()
