@@ -522,8 +522,8 @@ public final class MainActivity extends Activity {
     private void populateSettingTiles(Camera2Capabilities caps) {
         TableLayout table = controlRoot.findViewById(R.id.clip_setting);
         if (table == null) return;
-        // Look is a dedicated full-width Sony row in fragment_control_settings.
-        // This table contains only the paired clip controls below it.
+        // Look and Capture FPS occupy the paired Sony row above this table.
+        // This table contains the lens and remaining paired clip controls.
         table.removeAllViews();
 
         selectedSettingLayoutIds.clear();
@@ -566,11 +566,20 @@ public final class MainActivity extends Activity {
         }
 
         lookTile = controlRoot.findViewById(R.id.look_view);
-        captureFpsTile = null; // High-speed capture is available from a long-press on Project FPS.
+        captureFpsTile = controlRoot.findViewById(R.id.capture_fps_view);
         ViewGroup.LayoutParams lookParams = lookTile.getLayoutParams();
         if (lookParams != null) {
             lookParams.height = tileHeight;
             lookTile.setLayoutParams(lookParams);
+        }
+        if (captureFpsTile != null) {
+            ViewGroup.LayoutParams captureParams = captureFpsTile.getLayoutParams();
+            if (captureParams != null) {
+                captureParams.height = tileHeight;
+                captureFpsTile.setLayoutParams(captureParams);
+            }
+            captureFpsTile.setVisibility(View.VISIBLE);
+            captureFpsTile.setOnClickListener(v -> showFpsPicker(true));
         }
         lensTile = controlRoot.findViewById(R.id.lens_view);
         irisTile = controlRoot.findViewById(R.id.iris_view);
@@ -589,9 +598,18 @@ public final class MainActivity extends Activity {
         });
 
         boolean hasLookModes = caps != null && caps.tonemapModes.length > 0;
-        lookTile.setValue(hasLookModes ? "STANDARD" : "—");
-        lookTile.setEnabled(hasLookModes);
+        lookTile.setValue(hasLookModes ? "STANDARD" : "N/A");
+        lookTile.setEnabled(caps != null);
         lookTile.setOnClickListener(v -> showLookPicker());
+
+        if (captureFpsTile != null) {
+            captureFpsTile.setVisibility(View.VISIBLE);
+            captureFpsTile.setEnabled(caps != null);
+            captureFpsTile.setValue(selectedHighSpeedOption != null
+                    ? selectedHighSpeedOption.fpsRange.getUpper() + " FPS"
+                    : selectedFpsRange == null ? "N/A"
+                    : selectedFpsRange.getUpper() + " FPS");
+        }
 
         if (irisTile != null) {
             irisTile.setValue(caps != null && caps.supportsAperture() ? "AUTO" : "—");
@@ -655,11 +673,12 @@ public final class MainActivity extends Activity {
             // not the camera HAL's wider auto-exposure support range.
             fpsTile.setValue(selectedFpsRange.getUpper() + " FPS");
         }
-        if (captureFpsTile != null && capabilities != null) {
-            boolean supported = !capabilities.highSpeedOptions.isEmpty();
-            captureFpsTile.setVisibility(supported ? View.VISIBLE : View.GONE);
-            captureFpsTile.setValue(selectedHighSpeedOption == null ? "—"
-                    : selectedHighSpeedOption.fpsRange.getUpper() + " FPS");
+        if (captureFpsTile != null) {
+            captureFpsTile.setVisibility(View.VISIBLE);
+            captureFpsTile.setValue(selectedHighSpeedOption != null
+                    ? selectedHighSpeedOption.fpsRange.getUpper() + " FPS"
+                    : selectedFpsRange == null ? "N/A"
+                    : selectedFpsRange.getUpper() + " FPS");
         }
         if (lensTile != null && selected != null) {
             lensTile.setValue(selected.displayLabel());

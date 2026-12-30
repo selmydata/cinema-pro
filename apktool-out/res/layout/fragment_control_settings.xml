@@ -100,16 +100,36 @@
             style="@style/TextAppearanceCinemaProSettingsValue" />
     </LinearLayout>
 
-    <!-- Sony's Look control spans both columns. The controls below it use paired cells. -->
-    <com.sonymobile.cinemapro.view.widget.SettingsButton
-        android:id="@id/look_view"
+    <!-- Match the Xperia's paired Look / Capture FPS row. -->
+    <TableLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420"
+        android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/cinema_pro_setting_frame_divider_width"
-        app:style="two_line"
-        app:title="@string/cinema_rec_1st_title_look_txt"
-        app:value="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
-        app:value_id="@id/look_value" />
+        android:layoutDirection="inherit">
+        <TableRow
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <com.sonymobile.cinemapro.view.widget.SettingsButton
+                android:id="@id/look_view"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420"
+                android:layout_weight="1"
+                app:style="two_line"
+                app:title="@string/cinema_rec_1st_title_look_txt"
+                app:value="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
+                app:value_id="@id/look_value" />
+            <com.sonymobile.cinemapro.view.widget.SettingsButton
+                android:id="@id/capture_fps_view"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420"
+                android:layout_weight="1"
+                android:layout_marginStart="@dimen/cinema_pro_setting_frame_divider_width"
+                app:style="two_line"
+                app:title="@string/cinema_rec_1st_title_fps_txt"
+                app:value="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
+                app:value_id="@id/capture_fps_value" />
+        </TableRow>
+    </TableLayout>
 
     <TableLayout
         android:id="@id/clip_setting"

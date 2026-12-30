@@ -60,6 +60,8 @@ public final class StartupSmokeTest {
                 ScrollView panel = activity.findViewById(R.id.right);
                 View surface = activity.findViewById(R.id.surface_container);
                 View cameraPreview = activity.findViewById(R.id.camera_preview_stream);
+                View look = activity.findViewById(R.id.look_view);
+                View captureFps = activity.findViewById(R.id.capture_fps_view);
                 View focus = activity.findViewById(R.id.focus_view);
                 View shutter = activity.findViewById(R.id.shutter_view);
                 View zoom = activity.findViewById(R.id.zoom_slider_view);
@@ -67,6 +69,8 @@ public final class StartupSmokeTest {
                 assertNotNull("Sony right-hand settings rail is missing", panel);
                 assertNotNull("Sony 21:9 viewfinder surface is missing", surface);
                 assertNotNull("Camera TextureView is missing", cameraPreview);
+                assertNotNull("Look tile is missing", look);
+                assertNotNull("Capture FPS tile is missing", captureFps);
                 assertNotNull("Focus tile is missing", focus);
                 assertNotNull("Shutter tile is missing", shutter);
                 assertNotNull("Zoom rail is missing from the viewfinder layout", zoom);
@@ -85,6 +89,13 @@ public final class StartupSmokeTest {
 
                 Rect focusVisible = new Rect();
                 Rect shutterVisible = new Rect();
+                assertTrue("Look tile is not visible",
+                        look.getVisibility() == View.VISIBLE && look.getWidth() > 0);
+                assertTrue("Capture FPS tile is not visible",
+                        captureFps.getVisibility() == View.VISIBLE && captureFps.getWidth() > 0);
+                assertTrue("Sony Look and Capture FPS tiles are not paired",
+                        Math.abs(look.getWidth() - captureFps.getWidth())
+                                <= Math.round(8 * activity.getResources().getDisplayMetrics().density));
                 assertTrue("Focus tile is below the visible settings rail",
                         focus.getGlobalVisibleRect(focusVisible) && focusVisible.height() > 0);
                 assertTrue("Shutter tile is below the visible settings rail",
