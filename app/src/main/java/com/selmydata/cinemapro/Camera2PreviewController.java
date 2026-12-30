@@ -7,6 +7,8 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.params.RggbChannelVector;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
@@ -34,6 +36,10 @@ final class Camera2PreviewController implements AutoCloseable {
         void onPreviewSizeResolved(Size actualSize);
         void onStarted();
         void onError(String message);
+    }
+
+    interface ExposureListener {
+        void onExposureResult(long exposureTimeNs, int sensitivity);
     }
 
     private final CameraManager manager;
@@ -67,6 +73,24 @@ final class Camera2PreviewController implements AutoCloseable {
     private volatile Float manualFocusDiopters;
     private volatile Float aperture;
     private volatile Range<Integer> targetFpsRange;
+    private volatile boolean videoStabilization;
+    private volatile RggbChannelVector whiteBalanceGains;
+    private volatile ExposureListener exposureListener;
+    private final CameraCaptureSession.CaptureCallback previewCaptureCallback =
+            new CameraCaptureSession.CaptureCallback() {
+                @Override public void onCaptureCompleted(CameraCaptureSession session,
+                        CaptureRequest request, CaptureResult result) {
+                    Long exposure = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+                    Integer sensitivity = result.get(CaptureResult.SENSOR_SENSITIVITY);
+                    ExposureListener listener = exposureListener;
+                    if (listener != null && exposure != null && sensitivity != null) {
+                        main.post(() -> {
+                            ExposureListener current = exposureListener;
+                            if (current != null) current.onExposureResult(exposure, sensitivity);
+                        });
+                    }
+                }
+            };
 
     Camera2PreviewController(Context context) {
         manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
@@ -84,6 +108,8 @@ final class Camera2PreviewController implements AutoCloseable {
         manualExposureNs = null;
         manualFocusDiopters = null;
         aperture = null;
+        whiteBalanceGains = null;
+        videoStabilization = false;
         targetFpsRange = defaultFpsRange;
         requestedPreviewSize = defaultPreviewSize;
         highSpeedPreviewSize = null;
@@ -172,9 +198,10 @@ final class Camera2PreviewController implements AutoCloseable {
                                 (CameraConstrainedHighSpeedCaptureSession) configured;
                         highSpeedSession.setRepeatingBurst(
                                 highSpeedSession.createHighSpeedRequestList(previewRequest.build()),
-                                null, worker);
+                                previewCaptureCallback, worker);
                     } else {
-                        configured.setRepeatingRequest(previewRequest.build(), null, worker);
+                        configured.setRepeatingRequest(previewRequest.build(),
+                                previewCaptureCallback, worker);
                     }
                     main.post(() -> {
                         if (!closed && request == generation) listener.onStarted();
@@ -218,7 +245,18 @@ final class Camera2PreviewController implements AutoCloseable {
 
     private void applyRequestValues(CaptureRequest.Builder builder) {
         builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
-        builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
+        if (whiteBalanceGains != null) {
+            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
+            builder.set(CaptureRequest.COLOR_CORRECTION_MODE,
+                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX);
+            builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, whiteBalanceGains);
+        } else {
+            builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
+            builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, null);
+        }
+        builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                videoStabilization ? CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                        : CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
         builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
         builder.set(CaptureRequest.TONEMAP_MODE, tonemapMode);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -254,7 +292,8 @@ final class Camera2PreviewController implements AutoCloseable {
             if (closed || session == null || previewRequest == null) return;
             try {
                 applyRequestValues(previewRequest);
-                session.setRepeatingRequest(previewRequest.build(), null, worker);
+                session.setRepeatingRequest(previewRequest.build(),
+                        previewCaptureCallback, worker);
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
                 Listener listener = activeListener;
                 if (listener != null) error(listener, "Camera2 rejected setting: " + e.getMessage());
@@ -281,8 +320,53 @@ final class Camera2PreviewController implements AutoCloseable {
         return new Rect(left, top, right, bottom);
     }
 
+    void setExposureListener(ExposureListener listener) {
+        exposureListener = listener;
+    }
+
     void setWhiteBalanceMode(int mode) {
         awbMode = mode;
+        whiteBalanceGains = null;
+        updateRepeatingRequest();
+    }
+
+    void setCustomWhiteBalance(int kelvin, int tint) {
+        float[] rgb = approximateWhiteBalanceRgb(Math.max(2000, Math.min(10000, kelvin)));
+        float green = Math.max(1f, rgb[1]);
+        float redGain = green / Math.max(1f, rgb[0]);
+        float blueGain = green / Math.max(1f, rgb[2]);
+        float tintFactor = Math.max(0.75f, Math.min(1.25f, 1f + tint / 100f));
+        redGain = Math.max(1f, Math.min(8f, redGain * tintFactor));
+        blueGain = Math.max(1f, Math.min(8f, blueGain / tintFactor));
+        whiteBalanceGains = new RggbChannelVector(redGain, 1f, 1f, blueGain);
+        awbMode = CaptureRequest.CONTROL_AWB_MODE_OFF;
+        updateRepeatingRequest();
+    }
+
+    private static float[] approximateWhiteBalanceRgb(int kelvin) {
+        double temperature = kelvin / 100.0;
+        double red;
+        double green;
+        double blue;
+        if (temperature <= 66.0) {
+            red = 255.0;
+            green = 99.4708025861 * Math.log(temperature) - 161.1195681661;
+            blue = temperature <= 19.0 ? 0.0
+                    : 138.5177312231 * Math.log(temperature - 10.0) - 305.0447927307;
+        } else {
+            red = 329.698727446 * Math.pow(temperature - 60.0, -0.1332047592);
+            green = 288.1221695283 * Math.pow(temperature - 60.0, -0.0755148492);
+            blue = 255.0;
+        }
+        return new float[]{
+                (float) Math.max(1.0, Math.min(255.0, red)),
+                (float) Math.max(1.0, Math.min(255.0, green)),
+                (float) Math.max(1.0, Math.min(255.0, blue))
+        };
+    }
+
+    void setVideoStabilization(boolean enabled) {
+        videoStabilization = enabled;
         updateRepeatingRequest();
     }
 
@@ -382,7 +466,8 @@ final class Camera2PreviewController implements AutoCloseable {
                     try {
                         previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
                                 CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
-                        session.setRepeatingRequest(previewRequest.build(), null, worker);
+                        session.setRepeatingRequest(previewRequest.build(),
+                        previewCaptureCallback, worker);
                     } catch (CameraAccessException | IllegalStateException ignored) {}
                 }, 180L);
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
