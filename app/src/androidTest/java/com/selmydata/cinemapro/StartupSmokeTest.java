@@ -4,6 +4,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.media.MediaMetadataRetriever;
 import android.graphics.Bitmap;
 import android.os.Environment;
 import android.graphics.Rect;
@@ -31,6 +32,10 @@ public final class StartupSmokeTest {
     @Rule
     public final GrantPermissionRule cameraPermission =
             GrantPermissionRule.grant(Manifest.permission.CAMERA);
+
+    @Rule
+    public final GrantPermissionRule audioPermission =
+            GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO);
 
     @Test
     public void mainActivityInflatesCameraWorkspace() {
@@ -124,6 +129,84 @@ public final class StartupSmokeTest {
             }
             assertTrue("Camera2 opened without producing preview TextureView frames",
                     receivedFrame.get());
+        }
+    }
+
+    @Test
+    public void recordButtonProducesAPlayableMp4AndReturnsToPreview() throws Exception {
+        long testStartedAt = System.currentTimeMillis();
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            AtomicBoolean previewFrame = new AtomicBoolean(false);
+            long previewDeadline = SystemClock.elapsedRealtime() + 15000L;
+            while (SystemClock.elapsedRealtime() < previewDeadline && !previewFrame.get()) {
+                scenario.onActivity(activity ->
+                        previewFrame.set(activity.hasReceivedPreviewFrame()));
+                if (!previewFrame.get()) Thread.sleep(250L);
+            }
+            assertTrue("Camera2 preview did not start before recording", previewFrame.get());
+
+            scenario.onActivity(activity -> {
+                View record = activity.findViewById(R.id.button_video_rec);
+                assertNotNull("REC button is missing", record);
+                record.performClick();
+            });
+
+            AtomicBoolean recordingStarted = new AtomicBoolean(false);
+            long recordDeadline = SystemClock.elapsedRealtime() + 15000L;
+            while (SystemClock.elapsedRealtime() < recordDeadline && !recordingStarted.get()) {
+                scenario.onActivity(activity ->
+                        recordingStarted.set(activity.isRecordingForTest()));
+                if (!recordingStarted.get()) Thread.sleep(200L);
+            }
+            assertTrue("REC did not transition into the recording state",
+                    recordingStarted.get());
+
+            Thread.sleep(2500L);
+            scenario.onActivity(activity -> {
+                View record = activity.findViewById(R.id.button_video_rec);
+                record.performClick();
+            });
+
+            AtomicBoolean recordingStopped = new AtomicBoolean(false);
+            long stopDeadline = SystemClock.elapsedRealtime() + 15000L;
+            while (SystemClock.elapsedRealtime() < stopDeadline && !recordingStopped.get()) {
+                scenario.onActivity(activity -> recordingStopped.set(
+                        !activity.isRecordingForTest() && !activity.isRecordingStartingForTest()));
+                if (!recordingStopped.get()) Thread.sleep(200L);
+            }
+            assertTrue("REC did not return to the idle state", recordingStopped.get());
+
+            scenario.onActivity(activity -> {
+                File movies = activity.getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+                File root = movies == null ? new File(activity.getFilesDir(), "Movies/CinemaPro")
+                        : new File(movies, "CinemaPro");
+                File project = new File(root, "Cinema_Pro");
+                File[] files = project.listFiles((dir, name) -> name != null
+                        && name.toLowerCase(java.util.Locale.US).endsWith(".mp4")
+                        && new File(dir, name).lastModified() >= testStartedAt - 1000L);
+                assertTrue("Recording did not create an MP4 in the active project",
+                        files != null && files.length > 0);
+                File output = files[0];
+                assertTrue("Recorded MP4 is unexpectedly empty", output.length() > 10000L);
+
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(output.getAbsolutePath());
+                    String duration = retriever.extractMetadata(
+                            MediaMetadataRetriever.METADATA_KEY_DURATION);
+                    assertNotNull("Recorded MP4 has no duration metadata", duration);
+                    assertTrue("Recorded MP4 duration is zero",
+                            Long.parseLong(duration) > 0L);
+                    assertNotNull("Recorded MP4 contains no decodable video frame",
+                            retriever.getFrameAtTime(0L,
+                                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC));
+                } catch (Exception e) {
+                    throw new AssertionError("Recorded MP4 could not be decoded", e);
+                } finally {
+                    try { retriever.release(); } catch (RuntimeException ignored) {}
+                }
+            });
         }
     }
 
