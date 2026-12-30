@@ -66,6 +66,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private boolean highSpeedRecording;
     private boolean requestedNoiseSuppression;
     private int requestedAudioDeviceId = -1;
+    private String requestedProjectName = "Cinema Pro";
     private final Runnable audioLevelPoll = new Runnable() {
         @Override public void run() {
             if (!recording || closed || recorder == null) return;
@@ -101,7 +102,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     void start(CameraController.LensCandidate lens, TextureView view,
                Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
-               boolean noiseSuppression, int audioDeviceId, Listener listener) {
+               boolean noiseSuppression, int audioDeviceId, String projectName, Listener listener) {
         if (closed || recording || preparing) return;
         preparing = true;
         this.listener = listener;
@@ -109,6 +110,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         requestedFpsRange = fpsRange;
         requestedNoiseSuppression = noiseSuppression;
         requestedAudioDeviceId = audioDeviceId;
+        requestedProjectName = safeFolderName(projectName);
         highSpeedRecording = highSpeed && !lens.physical
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
         if (highSpeed && !highSpeedRecording) {
@@ -143,7 +145,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
             File movies = appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES);
             if (movies == null) movies = new File(appContext.getFilesDir(), "Movies");
-            File folder = new File(movies, "CinemaPro");
+            File folder = new File(new File(movies, "CinemaPro"), requestedProjectName);
             if (!folder.exists() && !folder.mkdirs()) {
                 postError("Cannot create the Cinema Pro clip folder");
                 return;
@@ -362,6 +364,13 @@ final class Camera2VideoRecorder implements AutoCloseable {
                         (long) s.getWidth() * s.getHeight() - 1920L * 1080L)))
                 .orElseGet(() -> Arrays.stream(sizes).max(Comparator.comparingLong(
                         s -> (long) s.getWidth() * s.getHeight())).orElse(null));
+    }
+
+    private static String safeFolderName(String value) {
+        if (value == null || value.trim().isEmpty()) return "Cinema_Pro";
+        String safe = value.trim().replaceAll("[^A-Za-z0-9._-]+", "_")
+                .replaceAll("^\\.+", "");
+        return safe.isEmpty() ? "Cinema_Pro" : safe;
     }
 
     private void fail(String message) {
