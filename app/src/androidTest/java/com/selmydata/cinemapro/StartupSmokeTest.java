@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.graphics.Rect;
+import android.util.Size;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -304,6 +305,17 @@ public final class StartupSmokeTest {
                                 .getChildAt(2));
             });
         }
+    }
+
+
+    @Test
+    public void camera2FallbackKeepsTheRequestedPreviewAspectRatio() {
+        Size actual = Camera2PreviewController.chooseSize(new Size[]{
+                new Size(1920, 1440),
+                new Size(1280, 720),
+                new Size(1440, 1080)
+        }, new Size(1600, 900));
+        assertEquals(new Size(1280, 720), actual);
     }
 
 }
