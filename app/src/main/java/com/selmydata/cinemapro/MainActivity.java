@@ -244,6 +244,11 @@ public final class MainActivity extends Activity {
         stabilizerEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("stabilizer_enabled", false);
         applyFrameGuideSelection(selectedFrameGuideIndex);
+        boolean gridEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("grid_enabled", false);
+        if (finderOverlayViews != null && finderOverlayViews.grid != null) {
+            finderOverlayViews.grid.setVisibility(gridEnabled ? View.VISIBLE : View.INVISIBLE);
+        }
         spiritLevelView = controlRoot.findViewById(R.id.spirit_level);
         if (spiritLevelView != null) spiritLevelView.setVisibility(levelEnabled ? View.VISIBLE : View.GONE);
         if (meteredManualView != null) {
@@ -401,6 +406,13 @@ public final class MainActivity extends Activity {
         if (previewController != null) {
             previewController.resetForLens(selectedAwbMode, selectedAfMode,
                     selectedFpsRange, selectedPreviewSize);
+            if (stabilizerEnabled && capabilities != null && capabilities.videoStabilization) {
+                previewController.setVideoStabilization(true);
+            } else if (stabilizerEnabled) {
+                stabilizerEnabled = false;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("stabilizer_enabled", false).apply();
+            }
         }
     }
 
