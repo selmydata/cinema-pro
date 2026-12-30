@@ -430,6 +430,14 @@ public final class MainActivity extends Activity {
         return displayOverlaysVisible;
     }
 
+    boolean isRecordingForTest() {
+        return recording;
+    }
+
+    boolean isRecordingStartingForTest() {
+        return recordingStarting;
+    }
+
     private void selectLens(CameraController.LensCandidate lens) {
         if (recording) {
             toast("Stop recording before switching cameras");
