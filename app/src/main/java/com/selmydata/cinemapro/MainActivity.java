@@ -1335,10 +1335,14 @@ public final class MainActivity extends Activity {
                 .setPositiveButton(R.string.cinema_rec_2nd_button_set_txt, (dialog, which) -> {
                     String name = input.getText().toString().trim();
                     if (!name.isEmpty()) {
+                        String previousName = getProjectName();
+                        moveProjectMediaFolders(previousName, name);
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putString(PREF_PROJECT_NAME, name).apply();
                         rememberProjectName(name);
                         if (projectNameView != null) projectNameView.setText(name);
+                        if (clipBillboardView != null) clipBillboardView.setProjectName(name);
+                        updateClipCounter();
                     }
                 }).show();
     }
@@ -1591,6 +1595,47 @@ public final class MainActivity extends Activity {
         String safe = value.trim().replaceAll("[^A-Za-z0-9._-]+", "_")
                 .replaceAll("^\\.+", "");
         return safe.isEmpty() ? "Cinema_Pro" : safe;
+    }
+
+    private void moveProjectMediaFolders(String fromName, String toName) {
+        String fromFolderName = safeProjectFolderName(fromName);
+        String toFolderName = safeProjectFolderName(toName);
+        if (fromFolderName.equals(toFolderName)) return;
+        moveProjectFolder(getExternalFilesDir(Environment.DIRECTORY_MOVIES),
+                fromFolderName, toFolderName);
+        moveProjectFolder(getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+                fromFolderName, toFolderName);
+    }
+
+    private void moveProjectFolder(File mediaRoot, String fromName, String toName) {
+        if (mediaRoot == null) return;
+        File base = new File(mediaRoot, "CinemaPro");
+        File source = new File(base, fromName);
+        if (!source.isDirectory()) return;
+        File destination = new File(base, toName);
+        if (!destination.exists() && source.renameTo(destination)) return;
+        if (!destination.exists() && !destination.mkdirs()) {
+            Log.w(TAG, "Could not create renamed project media folder " + destination);
+            return;
+        }
+        File[] files = source.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                File target = new File(destination, file.getName());
+                if (target.exists()) {
+                    String name = file.getName();
+                    int dot = name.lastIndexOf('.');
+                    String stem = dot > 0 ? name.substring(0, dot) : name;
+                    String extension = dot > 0 ? name.substring(dot) : "";
+                    target = new File(destination, stem + "-imported-" + file.lastModified()
+                            + extension);
+                }
+                if (!file.renameTo(target)) {
+                    Log.w(TAG, "Could not move project media " + file);
+                }
+            }
+        }
+        source.delete();
     }
 
     private int countProjectClips() {
