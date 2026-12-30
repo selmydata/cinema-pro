@@ -143,6 +143,11 @@ public final class MainActivity extends Activity {
 
     private int manualIso = 400;
     private long manualExposureNs = 16_666_667L;
+    private boolean manualExposureActive;
+    private double autoExposureProduct;
+    private boolean customWhiteBalance;
+    private int whiteBalanceKelvin = 5600;
+    private int whiteBalanceTint;
     private int selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
     private int selectedAfMode = CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
     private Integer selectedExposureCompensation = 0;
@@ -275,6 +280,7 @@ public final class MainActivity extends Activity {
         if (grab != null) grab.setOnClickListener(v -> captureViewfinderStill());
 
         previewController = new Camera2PreviewController(this);
+        previewController.setExposureListener(this::updateMeteredManualMeter);
         videoRecorder = new Camera2VideoRecorder(this);
         preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
@@ -377,6 +383,11 @@ public final class MainActivity extends Activity {
                 ? clampLong(16_666_667L, capabilities.exposureTimeRange.getLower(),
                         capabilities.exposureTimeRange.getUpper()) : 16_666_667L;
         selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+        customWhiteBalance = false;
+        whiteBalanceKelvin = 5600;
+        whiteBalanceTint = 0;
+        manualExposureActive = false;
+        autoExposureProduct = 0d;
         selectedAfMode = capabilities != null
                 && capabilities.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
                 ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
@@ -597,27 +608,53 @@ public final class MainActivity extends Activity {
 
     private void showWhiteBalancePicker() {
         if (capabilities == null) return;
-        int[] supported = capabilities.awbModes;
-        List<Integer> modes = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_AUTO, "AUTO");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT, "INCANDESCENT");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT, "FLUORESCENT");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_WARM_FLUORESCENT, "WARM FLUORESCENT");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT, "DAYLIGHT");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, "CLOUDY");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_TWILIGHT, "TWILIGHT");
-        addAwbOption(modes, labels, supported, CaptureRequest.CONTROL_AWB_MODE_SHADE, "SHADE");
-        if (labels.isEmpty()) {
-            toast("This camera does not expose white-balance modes");
-            return;
+        int current;
+        if (customWhiteBalance) {
+            current = 0;
+        } else if (selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT) {
+            current = 2;
+        } else if (selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT) {
+            current = 3;
+        } else {
+            current = 1;
         }
-        int current = Math.max(0, modes.indexOf(selectedAwbMode));
-        SonySettingDialog.show(this, "WHITE BALANCE", labels, current, index -> {
-            selectedAwbMode = modes.get(index);
-            previewController.setWhiteBalanceMode(selectedAwbMode);
-            wbTile.setValue(labels.get(index));
-        });
+        SonyWhiteBalanceDialog.show(this, current, whiteBalanceKelvin, whiteBalanceTint,
+                capabilities.manualPostProcessing, new SonyWhiteBalanceDialog.Listener() {
+                    @Override public void onModeSelected(int index) {
+                        customWhiteBalance = index == 0;
+                        if (index == 0) {
+                            if (!capabilities.manualPostProcessing) {
+                                customWhiteBalance = false;
+                                toast("Custom white balance requires manual post-processing support");
+                                return;
+                            }
+                            previewController.setCustomWhiteBalance(whiteBalanceKelvin, whiteBalanceTint);
+                            wbTile.setValue("CUSTOM");
+                            return;
+                        }
+                        int mode = index == 2 ? CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT
+                                : index == 3 ? CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT
+                                : CaptureRequest.CONTROL_AWB_MODE_AUTO;
+                        if (!contains(capabilities.awbModes, mode)) {
+                            toast("This white-balance mode is not exposed by the selected camera");
+                            return;
+                        }
+                        selectedAwbMode = mode;
+                        previewController.setWhiteBalanceMode(mode);
+                        wbTile.setValue(index == 2 ? "TUNGSTEN"
+                                : index == 3 ? "FLUORESCENT" : "AUTO");
+                    }
+
+                    @Override public void onCustomAdjustment(int kelvin, int tint) {
+                        if (!capabilities.manualPostProcessing) return;
+                        whiteBalanceKelvin = kelvin;
+                        whiteBalanceTint = tint;
+                        customWhiteBalance = true;
+                        selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_OFF;
+                        previewController.setCustomWhiteBalance(kelvin, tint);
+                        wbTile.setValue(String.format(Locale.US, "%dK", kelvin));
+                    }
+                });
     }
 
     private void addAwbOption(List<Integer> modes, List<String> labels,
@@ -634,26 +671,30 @@ public final class MainActivity extends Activity {
         List<Integer> values = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         values.add(-1);
-        labels.add("AUTO");
+        labels.add("Auto");
         int[] standards = {50, 64, 80, 100, 125, 160, 200, 250, 320, 400,
                 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400};
         for (int value : standards) {
             if (value >= range.getLower() && value <= range.getUpper()) {
                 values.add(value);
-                labels.add("ISO " + value);
+                labels.add(String.valueOf(value));
             }
         }
         int current = manualIsoIndex(values);
-        SonySettingDialog.show(this, "ISO", labels, current, index -> {
+        String currentLabel = values.get(current) == -1 ? "Auto" : String.valueOf(values.get(current));
+        SonySettingDialog.show(this, "ISO", labels, current, currentLabel, index -> {
             if (values.get(index) == -1) {
+                manualExposureActive = false;
                 previewController.setAutoExposure();
                 isoTile.setValue("AUTO");
                 shutterTile.setValue("AUTO");
             } else {
                 manualIso = values.get(index);
+                manualExposureActive = true;
                 previewController.setManualExposure(manualIso, manualExposureNs);
                 isoTile.setValue("ISO " + manualIso);
                 shutterTile.setValue(formatExposure(manualExposureNs));
+                updateMeteredManualProgress();
             }
         });
     }
@@ -668,73 +709,66 @@ public final class MainActivity extends Activity {
         List<Long> values = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         values.add(-1L);
-        labels.add("AUTO");
+        labels.add("Auto");
         for (long value : standards) {
             if (value >= range.getLower() && value <= range.getUpper()) {
                 values.add(value);
-                labels.add(formatExposure(value));
+                labels.add(formatShutterAngle(value));
             }
         }
         int current = values.indexOf(manualExposureNs);
-        if (current < 0) current = 0;
-        SonySettingDialog.show(this, "SHUTTER", labels, current, index -> {
+        if (!manualExposureActive || current < 0) current = 0;
+        String currentLabel = values.get(current) == -1L
+                ? "Auto" : formatShutterAngle(values.get(current));
+        SonySettingDialog.show(this, "Shutter", labels, current, currentLabel, index -> {
             if (values.get(index) == -1L) {
+                manualExposureActive = false;
                 previewController.setAutoExposure();
                 shutterTile.setValue("AUTO");
                 isoTile.setValue("AUTO");
             } else {
                 manualExposureNs = values.get(index);
+                manualExposureActive = true;
                 previewController.setManualExposure(manualIso, manualExposureNs);
                 shutterTile.setValue(formatExposure(manualExposureNs));
                 isoTile.setValue("ISO " + manualIso);
+                updateMeteredManualProgress();
             }
         });
     }
 
+    private String formatShutterAngle(long exposureNs) {
+        int fps = selectedFpsRange == null ? 30 : selectedFpsRange.getUpper();
+        double angle = Math.max(0d, Math.min(360d,
+                exposureNs * fps * 360d / 1_000_000_000d));
+        return String.format(Locale.US, "%.1f (%s)", angle, formatExposure(exposureNs));
+    }
+
     private void showFocusPicker() {
-        if (capabilities == null) return;
-        List<String> labels = new ArrayList<>();
-        List<Float> distances = new ArrayList<>();
-        List<Integer> modes = new ArrayList<>();
-        if (capabilities.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)) {
-            labels.add("CONTINUOUS AUTO");
-            distances.add(null);
-            modes.add(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
-        }
-        if (capabilities.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_AUTO)) {
-            labels.add("SINGLE AUTO");
-            distances.add(null);
-            modes.add(CaptureRequest.CONTROL_AF_MODE_AUTO);
-        }
-        if (capabilities.supportsManualFocus()) {
-            float max = capabilities.minimumFocusDistance;
-            float[] diopters = {0f, 0.5f, 1f, 2f, 4f, 8f, 12f, 16f};
-            String[] names = {"INFINITY", "2 m", "1 m", "50 cm", "25 cm",
-                    "12.5 cm", "8 cm", "6 cm"};
-            for (int i = 0; i < diopters.length; i++) {
-                if (diopters[i] <= max) {
-                    labels.add(names[i]);
-                    distances.add(diopters[i]);
-                    modes.add(CaptureRequest.CONTROL_AF_MODE_OFF);
-                }
-            }
-        }
-        if (labels.isEmpty()) {
-            toast("Focus control is not exposed by this camera");
+        if (capabilities == null || !capabilities.supportsManualFocus()) {
+            toast("Manual focus is not exposed by this camera");
             return;
         }
-        int current = Math.max(0, modes.indexOf(selectedAfMode));
-        SonySettingDialog.show(this, "FOCUS", labels, current, index -> {
-            Integer mode = modes.get(index);
-            Float distance = distances.get(index);
-            selectedAfMode = mode;
-            selectedManualFocus = distance;
-            if (mode == CaptureRequest.CONTROL_AF_MODE_OFF && distance != null) {
-                previewController.setManualFocus(distance);
-            } else {
-                previewController.setAutoFocusMode(mode);
+        float maximum = capabilities.minimumFocusDistance;
+        float current = selectedManualFocus == null ? 0f : selectedManualFocus;
+        SonyFocusDialog.show(this, maximum, current, new SonyFocusDialog.Listener() {
+            @Override public void onFocusChanged(float diopters) {
+                selectedManualFocus = diopters;
+                selectedAfMode = CaptureRequest.CONTROL_AF_MODE_OFF;
+                previewController.setManualFocus(diopters);
+                focusTile.setValue(diopters <= 0.01f ? "∞"
+                        : String.format(Locale.US, "%.1f m", 1f / diopters));
             }
-            focusTile.setValue(labels.get(index));
+
+            @Override public void onAutoFocus() {
+                selectedManualFocus = null;
+                selectedAfMode = capabilities.supportsAfMode(
+                        CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                        ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                        : CaptureRequest.CONTROL_AF_MODE_AUTO;
+                previewController.setAutoFocusMode(selectedAfMode);
+                focusTile.setValue("AUTO");
+            }
         });
     }
 
@@ -1225,6 +1259,11 @@ public final class MainActivity extends Activity {
         manualIso = capabilities.sensitivityRange == null ? 400
                 : clamp(400, capabilities.sensitivityRange.getLower(),
                         capabilities.sensitivityRange.getUpper());
+        manualExposureActive = false;
+        customWhiteBalance = false;
+        whiteBalanceKelvin = 5600;
+        whiteBalanceTint = 0;
+        autoExposureProduct = 0d;
         manualExposureNs = capabilities.exposureTimeRange == null ? 16_666_667L
                 : clampLong(16_666_667L, capabilities.exposureTimeRange.getLower(),
                         capabilities.exposureTimeRange.getUpper());
@@ -1408,6 +1447,36 @@ public final class MainActivity extends Activity {
         if (child != null && child.getParent() instanceof View) {
             ((View) child.getParent()).setVisibility(visibility);
         }
+    }
+
+    private void updateMeteredManualMeter(long exposureTimeNs, int sensitivity) {
+        if (!meteredManualEnabled || meteredManualView == null || exposureTimeNs <= 0
+                || sensitivity <= 0) return;
+        if (!manualExposureActive) {
+            autoExposureProduct = (double) exposureTimeNs * sensitivity;
+            meteredManualView.setProgress(50);
+            return;
+        }
+        if (autoExposureProduct <= 0d) {
+            meteredManualView.setProgress(50);
+            return;
+        }
+        double ratio = ((double) exposureTimeNs * sensitivity) / autoExposureProduct;
+        double stops = Math.log(Math.max(0.01d, ratio)) / Math.log(2d);
+        int progress = (int) Math.round(50d + Math.max(-2d, Math.min(2d, stops)) * 25d);
+        meteredManualView.setProgress(Math.max(0, Math.min(100, progress)));
+    }
+
+    private void updateMeteredManualProgress() {
+        if (!meteredManualEnabled || meteredManualView == null) return;
+        if (!manualExposureActive || autoExposureProduct <= 0d) {
+            meteredManualView.setProgress(50);
+            return;
+        }
+        double ratio = ((double) manualExposureNs * manualIso) / autoExposureProduct;
+        double stops = Math.log(Math.max(0.01d, ratio)) / Math.log(2d);
+        int progress = (int) Math.round(50d + Math.max(-2d, Math.min(2d, stops)) * 25d);
+        meteredManualView.setProgress(Math.max(0, Math.min(100, progress)));
     }
 
     private void toggleCompositionGrid() {
