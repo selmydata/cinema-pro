@@ -9,54 +9,46 @@
     android:paddingEnd="@dimen/cinema_pro_setting_frame_horizontal_margin_end"
     android:layoutDirection="inherit">
 
-    <!-- One continuous column: the settings list scrolls instead of competing
-         with a second table anchored to the bottom of the preview pane. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/cinema_pro_setting_frame_project_info_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layoutDirection="inherit">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="@dimen/cinema_pro_setting_frame_title_width"
+            android:text="@string/cinema_rec_1st_title_project_txt"
+            style="@style/TextAppearanceCinemaProSettingsTitle" />
+
+        <TextView
+            android:id="@id/project_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/cinema_pro_text_margin_small"
+            android:layout_marginEnd="@dimen/cinema_pro_text_margin_extra_small"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
+            android:textDirection="firstStrong"
+            style="@style/TextAppearanceCinemaProSettingsValue" />
+
+        <ImageView
+            android:id="@id/global_menu"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/cine_rec_menu_button"
+            android:scaleType="center"
+            android:contentDescription="@string/cinema_rec_2nd_menu_title_txt" />
+    </LinearLayout>
+
     <TableLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layoutDirection="inherit">
-
-        <TableRow
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="@dimen/cinema_pro_setting_frame_project_info_height"
-                android:gravity="center_vertical"
-                android:importantForAccessibility="yes">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="@dimen/cinema_pro_setting_frame_title_width"
-                    android:text="@string/cinema_rec_1st_title_project_txt"
-                    style="@style/TextAppearanceCinemaProSettingsTitle" />
-
-                <TextView
-                    android:id="@id/project_name"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="@dimen/cinema_pro_text_margin_small"
-                    android:layout_marginEnd="@dimen/cinema_pro_text_margin_extra_small"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
-                    android:textDirection="firstStrong"
-                    style="@style/TextAppearanceCinemaProSettingsValue" />
-            </LinearLayout>
-
-            <ImageView
-                android:id="@id/global_menu"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/cine_rec_menu_button"
-                android:scaleType="center"
-                android:contentDescription="@string/cinema_rec_2nd_menu_title_txt" />
-        </TableRow>
 
         <TableRow
             android:layout_width="match_parent"
@@ -85,39 +77,45 @@
         </TableRow>
     </TableLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/cinema_pro_setting_frame_clip_info_height"
+        android:layout_marginTop="@dimen/cinema_pro_setting_frame_divider_width"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="yes">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="@dimen/cinema_pro_setting_frame_title_width"
+            android:layout_marginEnd="@dimen/cinema_pro_text_margin_small"
+            android:text="@string/cinema_rec_1st_title_clip_txt"
+            style="@style/TextAppearanceCinemaProSettingsTitle" />
+
+        <TextView
+            android:id="@id/clip_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            style="@style/TextAppearanceCinemaProSettingsValue" />
+    </LinearLayout>
+
+    <!-- Sony's Look control spans both columns. The controls below it use paired cells. -->
+    <com.sonymobile.cinemapro.view.widget.SettingsButton
+        android:id="@id/look_view"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420"
+        android:layout_marginTop="@dimen/cinema_pro_setting_frame_divider_width"
+        app:style="two_line"
+        app:title="@string/cinema_rec_1st_title_look_txt"
+        app:value="@string/cinema_rec_strings_no_value_setting_hyphen_txt"
+        app:value_id="@id/look_value" />
+
     <TableLayout
         android:id="@id/clip_setting"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/cinema_pro_setting_frame_divider_width"
-        android:layoutDirection="inherit">
+        android:layout_marginTop="0dp"
+        android:layoutDirection="inherit" />
 
-        <TableRow
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/cinema_pro_setting_frame_clip_info_height"
-                android:layout_weight="1"
-                android:gravity="center_vertical"
-                android:importantForAccessibility="yes">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="@dimen/cinema_pro_setting_frame_title_width"
-                    android:layout_marginEnd="@dimen/cinema_pro_text_margin_small"
-                    android:text="@string/cinema_rec_1st_title_clip_txt"
-                    style="@style/TextAppearanceCinemaProSettingsTitle" />
-
-                <TextView
-                    android:id="@id/clip_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    style="@style/TextAppearanceCinemaProSettingsValue" />
-            </LinearLayout>
-        </TableRow>
-    </TableLayout>
 </LinearLayout>
