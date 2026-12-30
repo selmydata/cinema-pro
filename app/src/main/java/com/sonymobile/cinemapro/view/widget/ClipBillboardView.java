@@ -43,6 +43,7 @@ public final class ClipBillboardView extends LinearLayout {
     private LinearLayout thumbnails;
     private TextView allClips;
     private final List<File> mediaFiles = new ArrayList<>();
+    private String activeProjectName = "Cinema Pro";
 
     public ClipBillboardView(Context context) { this(context, null); }
     public ClipBillboardView(Context context, AttributeSet attrs) {
@@ -61,7 +62,14 @@ public final class ClipBillboardView extends LinearLayout {
         refreshClips();
     }
 
-    /** Includes video clips and grabbed stills, newest first. */
+    public void setProjectName(String name) {
+        String next = safeFolderName(name);
+        if (next.equals(activeProjectName)) return;
+        activeProjectName = next;
+        refreshClips();
+    }
+
+    /** Includes video clips and grabbed stills from this project, newest first. */
     public void refreshClips() {
         if (thumbnails == null) return;
         thumbnails.removeAllViews();
@@ -69,8 +77,13 @@ public final class ClipBillboardView extends LinearLayout {
 
         File moviesRoot = getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES);
         File picturesRoot = getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        addMediaFrom(moviesRoot == null ? null : new File(moviesRoot, APP_FOLDER), TYPE_VIDEO);
-        addMediaFrom(picturesRoot == null ? null : new File(picturesRoot, APP_FOLDER), TYPE_STILL);
+        File moviesBase = moviesRoot == null ? null : new File(moviesRoot, APP_FOLDER);
+        File picturesBase = picturesRoot == null ? null : new File(picturesRoot, APP_FOLDER);
+        addMediaFrom(projectFolder(moviesBase), TYPE_VIDEO);
+        addMediaFrom(projectFolder(picturesBase), TYPE_STILL);
+        // Keep older recordings and grabs discoverable after upgrading to project folders.
+        addMediaFrom(moviesBase, TYPE_VIDEO);
+        addMediaFrom(picturesBase, TYPE_STILL);
         mediaFiles.sort(Comparator.comparingLong(File::lastModified).reversed());
 
         if (allClips != null) {
@@ -96,6 +109,17 @@ public final class ClipBillboardView extends LinearLayout {
             item.setOnClickListener(v -> openMedia(file));
             thumbnails.addView(item);
         }
+    }
+
+    private File projectFolder(File base) {
+        return base == null ? null : new File(base, activeProjectName);
+    }
+
+    private static String safeFolderName(String value) {
+        if (value == null || value.trim().isEmpty()) return "Cinema_Pro";
+        String safe = value.trim().replaceAll("[^A-Za-z0-9._-]+", "_")
+                .replaceAll("^\\.+", "");
+        return safe.isEmpty() ? "Cinema_Pro" : safe;
     }
 
     private void addMediaFrom(File folder, int type) {
@@ -352,8 +376,9 @@ public final class ClipBillboardView extends LinearLayout {
 
     private void saveGrabbedStill(Bitmap bitmap) {
         File root = getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        File folder = root == null ? new File(getContext().getFilesDir(),
+        File base = root == null ? new File(getContext().getFilesDir(),
                 "Pictures/" + APP_FOLDER) : new File(root, APP_FOLDER);
+        File folder = new File(base, activeProjectName);
         if (!folder.exists() && !folder.mkdirs()) {
             Toast.makeText(getContext(), "Could not create still-image folder",
                     Toast.LENGTH_SHORT).show();
