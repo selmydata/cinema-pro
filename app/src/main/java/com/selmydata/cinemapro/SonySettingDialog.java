@@ -36,11 +36,22 @@ final class SonySettingDialog {
 
     static void show(Activity activity, String title, List<String> options,
                      int selectedIndex, OnApply onApply) {
-        show(activity, title, options, selectedIndex, false, onApply);
+        show(activity, title, options, selectedIndex, false, null, onApply);
+    }
+
+    static void show(Activity activity, String title, List<String> options,
+                     int selectedIndex, String headerValue, OnApply onApply) {
+        show(activity, title, options, selectedIndex, false, headerValue, onApply);
     }
 
     static void show(Activity activity, String title, List<String> options,
                      int selectedIndex, boolean closeAfterSelection, OnApply onApply) {
+        show(activity, title, options, selectedIndex, closeAfterSelection, null, onApply);
+    }
+
+    private static void show(Activity activity, String title, List<String> options,
+                     int selectedIndex, boolean closeAfterSelection,
+                     String headerValue, OnApply onApply) {
         if (activity == null || activity.isFinishing() || options == null
                 || options.isEmpty()) return;
 
@@ -67,6 +78,17 @@ final class SonySettingDialog {
             titleView.setText(title);
             titleView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             titleView.setSingleLine(true);
+        }
+        if (headerValue != null) {
+            View topButton = overlay.findViewById(R.id.top_button);
+            TextView topButtonTitle = overlay.findViewById(R.id.top_button_title);
+            TextView topButtonValue = overlay.findViewById(R.id.top_button_value);
+            if (topButton != null) topButton.setVisibility(View.VISIBLE);
+            if (topButtonTitle != null) topButtonTitle.setVisibility(View.GONE);
+            if (topButtonValue != null) {
+                topButtonValue.setVisibility(View.VISIBLE);
+                topButtonValue.setText(headerValue);
+            }
         }
         // Sony's picker commits the value when the drum settles; it has no
         // separate SET/CANCEL button row.
