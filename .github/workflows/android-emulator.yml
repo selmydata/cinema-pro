@@ -199,20 +199,43 @@ jobs:
           SCREENSHOT="$GITHUB_WORKSPACE/cinema-pro-ui.png"
           test -s "$APK"
 
-          timeout 60s adb -s "$ANDROID_SERIAL" install -r "$APK"
+          INSTALL_OUTPUT="$(timeout 60s adb -s "$ANDROID_SERIAL" install -r "$APK" 2>&1)"
+          printf '%s\\n' "$INSTALL_OUTPUT"
+          grep -F "Success" <<< "$INSTALL_OUTPUT"
+          timeout 15s adb -s "$ANDROID_SERIAL" shell pm path com.selmydata.cinemapro | grep -F "package:"
+
           timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1536x691
           timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 320
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system accelerometer_rotation 0
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system user_rotation 1
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm grant com.selmydata.cinemapro android.permission.CAMERA || true
           timeout 30s adb -s "$ANDROID_SERIAL" shell am force-stop com.selmydata.cinemapro
-          timeout 30s adb -s "$ANDROID_SERIAL" shell am start -W -n com.selmydata.cinemapro/.MainActivity
+
+          START_OUTPUT="$(timeout 30s adb -s "$ANDROID_SERIAL" shell am start -W -n com.selmydata.cinemapro/.MainActivity 2>&1 || true)"
+          printf '%s\\n' "$START_OUTPUT"
+          if ! grep -Eq 'Activity: com\\.selmydata\\.cinemapro/(\\.MainActivity|com\\.selmydata\\.cinemapro\\.MainActivity)' <<< "$START_OUTPUT"; then
+            echo "::error::Android did not resolve the Cinema Pro launcher Activity."
+            timeout 15s adb -s "$ANDROID_SERIAL" shell cmd package resolve-activity --brief com.selmydata.cinemapro || true
+            timeout 15s adb -s "$ANDROID_SERIAL" shell dumpsys package com.selmydata.cinemapro || true
+            timeout 15s adb -s "$ANDROID_SERIAL" logcat -d -t 800 || true
+            exit 1
+          fi
+
           sleep 8
+          RESUMED_ACTIVITY="$(timeout 15s adb -s "$ANDROID_SERIAL" shell dumpsys activity activities | grep -m 1 'mResumedActivity' || true)"
+          echo "Resumed activity: $RESUMED_ACTIVITY"
+          if ! grep -Fq 'com.selmydata.cinemapro/.MainActivity' <<< "$RESUMED_ACTIVITY" \\
+              && ! grep -Fq 'com.selmydata.cinemapro/com.selmydata.cinemapro.MainActivity' <<< "$RESUMED_ACTIVITY"; then
+            echo "::error::Cinema Pro MainActivity is not in the foreground; refusing to save a home-screen image."
+            timeout 15s adb -s "$ANDROID_SERIAL" logcat -d -t 800 || true
+            exit 1
+          fi
+
           timeout 15s adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$SCREENSHOT"
           test -s "$SCREENSHOT"
           file "$SCREENSHOT"
           file "$SCREENSHOT" | grep -F "PNG image data"
-          echo "UI screenshot captured: $SCREENSHOT"
+          echo "Verified Cinema Pro UI screenshot captured: $SCREENSHOT"
           ls -lh "$SCREENSHOT"
 
       - name: Upload debug APK and UI screenshot
