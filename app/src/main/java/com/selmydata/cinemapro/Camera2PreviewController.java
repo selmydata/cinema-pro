@@ -486,7 +486,7 @@ final class Camera2PreviewController implements AutoCloseable {
                 previewRequest.set(CaptureRequest.CONTROL_AE_REGIONS, null);
                 previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
                         CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
-                session.setRepeatingRequest(previewRequest.build(), null, worker);
+                session.setRepeatingRequest(previewRequest.build(), previewCaptureCallback, worker);
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException ignored) {}
         });
     }
