@@ -417,6 +417,10 @@ public final class MainActivity extends Activity {
         return previewFrameReceived;
     }
 
+    boolean areDisplayOverlaysVisible() {
+        return displayOverlaysVisible;
+    }
+
     private void selectLens(CameraController.LensCandidate lens) {
         if (recording) {
             toast("Stop recording before switching cameras");
