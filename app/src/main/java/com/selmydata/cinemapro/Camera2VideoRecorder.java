@@ -12,6 +12,8 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.media.MediaRecorder;
+import android.media.audiofx.AudioEffect;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
@@ -35,6 +37,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         void onStopped(File output);
         void onError(String message);
         default void onAudioLevel(float normalized) {}
+        default void onAudioProcessingWarning(String message) {}
     }
 
     private final Context appContext;
@@ -46,6 +49,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private CameraDevice device;
     private CameraCaptureSession session;
     private MediaRecorder recorder;
+    private NoiseSuppressor noiseSuppressor;
     private Surface previewSurface;
     private Surface recorderSurface;
     private volatile boolean recording;
@@ -57,6 +61,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private Size requestedVideoSize;
     private Range<Integer> requestedFpsRange;
     private boolean highSpeedRecording;
+    private boolean requestedNoiseSuppression;
     private final Runnable audioLevelPoll = new Runnable() {
         @Override public void run() {
             if (!recording || closed || recorder == null) return;
@@ -91,12 +96,13 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     void start(CameraController.LensCandidate lens, TextureView view,
                Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
-               Listener listener) {
+               boolean noiseSuppression, Listener listener) {
         if (closed || recording || preparing) return;
         preparing = true;
         this.listener = listener;
         requestedVideoSize = requestedSize;
         requestedFpsRange = fpsRange;
+        requestedNoiseSuppression = noiseSuppression;
         highSpeedRecording = highSpeed && !lens.physical
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
         if (highSpeed && !highSpeedRecording) {
@@ -142,6 +148,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
             previewSurface = new Surface(texture);
             recorder = createRecorder(size, outputFile,
                     requestedFpsRange == null ? 30 : requestedFpsRange.getUpper());
+            if (requestedNoiseSuppression) configureNoiseSuppression(recorder);
             recorderSurface = recorder.getSurface();
 
             manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
@@ -192,6 +199,31 @@ final class Camera2VideoRecorder implements AutoCloseable {
         value.setOrientationHint(0);
         value.prepare();
         return value;
+    }
+
+    private void configureNoiseSuppression(MediaRecorder value) {
+        Listener target = listener;
+        if (!NoiseSuppressor.isAvailable()) {
+            postAudioProcessingWarning("Noise reduction is unavailable on this device; recording without it.");
+            return;
+        }
+        try {
+            noiseSuppressor = NoiseSuppressor.create(value.getAudioSessionId());
+            if (noiseSuppressor == null
+                    || noiseSuppressor.setEnabled(true) != AudioEffect.SUCCESS) {
+                if (noiseSuppressor != null) {
+                    try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
+                    noiseSuppressor = null;
+                }
+                postAudioProcessingWarning("The audio device rejected noise reduction; recording without it.");
+            }
+        } catch (RuntimeException e) {
+            if (noiseSuppressor != null) {
+                try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
+                noiseSuppressor = null;
+            }
+            postAudioProcessingWarning("Could not enable noise reduction: " + e.getMessage());
+        }
     }
 
     private void configureRecordingSession(CameraDevice camera,
@@ -325,6 +357,11 @@ final class Camera2VideoRecorder implements AutoCloseable {
             device.close();
             device = null;
         }
+        if (noiseSuppressor != null) {
+            try { noiseSuppressor.setEnabled(false); } catch (RuntimeException ignored) {}
+            try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
+            noiseSuppressor = null;
+        }
         if (recorder != null) {
             try { recorder.reset(); } catch (Exception ignored) {}
             try { recorder.release(); } catch (Exception ignored) {}
@@ -349,6 +386,11 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private void postStopped(File file) {
         Listener target = listener;
         main.post(() -> { if (!closed && target != null) target.onStopped(file); });
+    }
+
+    private void postAudioProcessingWarning(String message) {
+        Listener target = listener;
+        main.post(() -> { if (!closed && target != null) target.onAudioProcessingWarning(message); });
     }
 
     private void postError(String message) {
