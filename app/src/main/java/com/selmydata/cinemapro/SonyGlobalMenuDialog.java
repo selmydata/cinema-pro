@@ -18,6 +18,7 @@ final class SonyGlobalMenuDialog {
     static final int ACTION_CINEMA_LIBRARY = 1;
     static final int ACTION_LEVEL_CALIBRATION = 2;
     static final int ACTION_TUTORIAL = 3;
+    static final int ACTION_WIND_FILTER = 4;
 
     static final int GUIDE_239 = 0;
     static final int GUIDE_2_00 = 1;
@@ -117,7 +118,7 @@ final class SonyGlobalMenuDialog {
         View windFilter = menu.findViewById(R.id.menu_wind_filter);
         if (windFilter != null) {
             windFilter.setOnClickListener(v -> {
-                if (listener != null) listener.onAction(ACTION_TUTORIAL);
+                if (listener != null) listener.onAction(ACTION_WIND_FILTER);
             });
         }
 
