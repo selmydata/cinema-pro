@@ -207,8 +207,9 @@ jobs:
           grep -F "Success" <<< "$INSTALL_OUTPUT"
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm path com.selmydata.cinemapro | grep -F "package:"
 
-          timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1536x691
-          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 240
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1920x864
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 320
+          timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system font_scale 1.0
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system accelerometer_rotation 0
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system user_rotation 1
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm grant com.selmydata.cinemapro android.permission.CAMERA || true
