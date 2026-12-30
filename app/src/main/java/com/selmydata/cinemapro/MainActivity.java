@@ -357,12 +357,11 @@ public final class MainActivity extends Activity {
     private void populateSettingTiles(Camera2Capabilities caps) {
         TableLayout table = controlRoot.findViewById(R.id.clip_setting);
         if (table == null) return;
-        // The first row is Sony's original clip-count row. Only rebuild the setting rows.
-        while (table.getChildCount() > 1) table.removeViewAt(table.getChildCount() - 1);
+        // Look is a dedicated full-width Sony row in fragment_control_settings.
+        // This table contains only the paired clip controls below it.
+        table.removeAllViews();
 
         selectedSettingLayoutIds.clear();
-        selectedSettingLayoutIds.add(R.layout.view_settings_look);
-        selectedSettingLayoutIds.add(R.layout.view_settings_capture_fps);
         selectedSettingLayoutIds.add(R.layout.view_settings_lens);
         if (caps != null && caps.supportsAperture()) {
             selectedSettingLayoutIds.add(R.layout.view_settings_iris);
@@ -371,14 +370,11 @@ public final class MainActivity extends Activity {
             selectedSettingLayoutIds.add(R.layout.view_settings_focus);
             selectedSettingLayoutIds.add(R.layout.view_settings_shutter);
         } else {
-            // Matches ControlFrameFragment.getSettingButtonList() when iris is unsupported.
             selectedSettingLayoutIds.add(R.layout.view_settings_iso);
             selectedSettingLayoutIds.add(R.layout.view_settings_wb);
             selectedSettingLayoutIds.add(R.layout.view_settings_shutter);
             selectedSettingLayoutIds.add(R.layout.view_settings_focus);
-            if (selectedSettingLayoutIds.size() % 2 != 0) {
-                selectedSettingLayoutIds.add(R.layout.view_settings_space);
-            }
+            selectedSettingLayoutIds.add(R.layout.view_settings_space);
         }
 
         int tileHeightRes = getResources().getDisplayMetrics().densityDpi > 420
@@ -405,7 +401,12 @@ public final class MainActivity extends Activity {
         }
 
         lookTile = controlRoot.findViewById(R.id.look_view);
-        captureFpsTile = controlRoot.findViewById(R.id.capture_fps_view);
+        captureFpsTile = null; // High-speed capture is available from a long-press on Project FPS.
+        ViewGroup.LayoutParams lookParams = lookTile.getLayoutParams();
+        if (lookParams != null) {
+            lookParams.height = tileHeight;
+            lookTile.setLayoutParams(lookParams);
+        }
         lensTile = controlRoot.findViewById(R.id.lens_view);
         irisTile = controlRoot.findViewById(R.id.iris_view);
         wbTile = controlRoot.findViewById(R.id.wb_view);
@@ -457,6 +458,11 @@ public final class MainActivity extends Activity {
 
         resolutionTile.setOnClickListener(v -> showResolutionPicker());
         fpsTile.setOnClickListener(v -> showFpsPicker(false));
+        fpsTile.setOnLongClickListener(v -> {
+            if (capabilities == null || capabilities.highSpeedOptions.isEmpty()) return false;
+            showFpsPicker(true);
+            return true;
+        });
         tilesReady = true;
         scrollSettingsPanelToTop();
     }
