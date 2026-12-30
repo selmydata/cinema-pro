@@ -77,13 +77,19 @@ public final class ClipBillboardView extends LinearLayout {
 
         File moviesRoot = getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES);
         File picturesRoot = getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        File moviesBase = moviesRoot == null ? null : new File(moviesRoot, APP_FOLDER);
-        File picturesBase = picturesRoot == null ? null : new File(picturesRoot, APP_FOLDER);
+        File moviesBase = moviesRoot == null
+                ? new File(getContext().getFilesDir(), "Movies/" + APP_FOLDER)
+                : new File(moviesRoot, APP_FOLDER);
+        File picturesBase = picturesRoot == null
+                ? new File(getContext().getFilesDir(), "Pictures/" + APP_FOLDER)
+                : new File(picturesRoot, APP_FOLDER);
         addMediaFrom(projectFolder(moviesBase), TYPE_VIDEO);
         addMediaFrom(projectFolder(picturesBase), TYPE_STILL);
-        // Keep older recordings and grabs discoverable after upgrading to project folders.
-        addMediaFrom(moviesBase, TYPE_VIDEO);
-        addMediaFrom(picturesBase, TYPE_STILL);
+        // Older releases stored all media directly under the default project folders.
+        if ("Cinema_Pro".equals(activeProjectName)) {
+            addMediaFrom(moviesBase, TYPE_VIDEO);
+            addMediaFrom(picturesBase, TYPE_STILL);
+        }
         mediaFiles.sort(Comparator.comparingLong(File::lastModified).reversed());
 
         if (allClips != null) {
@@ -135,6 +141,26 @@ public final class ClipBillboardView extends LinearLayout {
 
     private static boolean isVideo(File file) {
         return file != null && file.getName().toLowerCase(Locale.US).endsWith(".mp4");
+    }
+
+    private Bitmap decodeStillForViewer(File file) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+        int maxWidth = Math.max(1, getResources().getDisplayMetrics().widthPixels);
+        int maxHeight = Math.max(1, getResources().getDisplayMetrics().heightPixels);
+        int sample = 1;
+        while (bounds.outWidth / sample > maxWidth
+                || bounds.outHeight / sample > maxHeight) {
+            sample *= 2;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        try {
+            return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private Bitmap createThumbnail(File file) {
@@ -214,7 +240,6 @@ public final class ClipBillboardView extends LinearLayout {
     private void showViewer(int startIndex) {
         if (mediaFiles.isEmpty()) return;
         Dialog dialog = new Dialog(getContext(), android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        dialog.getWindow();
         FrameLayout root = new FrameLayout(getContext());
         root.setBackgroundColor(Color.BLACK);
 
@@ -301,7 +326,7 @@ public final class ClipBillboardView extends LinearLayout {
                 still[0] = true;
                 videoView.setVisibility(View.GONE);
                 stillView.setVisibility(View.VISIBLE);
-                Bitmap bitmap = BitmapFactory.decodeFile(selected.getAbsolutePath());
+                Bitmap bitmap = decodeStillForViewer(selected);
                 stillView.setImageBitmap(bitmap);
                 playback.setText("STILL");
                 playback.setEnabled(false);
