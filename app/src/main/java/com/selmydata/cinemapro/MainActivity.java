@@ -427,12 +427,6 @@ public final class MainActivity extends Activity {
         lookTile.setEnabled(hasLookModes);
         lookTile.setOnClickListener(v -> showLookPicker());
 
-        boolean hasHighFps = caps != null && !caps.highSpeedOptions.isEmpty();
-        captureFpsTile.setVisibility(hasHighFps ? View.VISIBLE : View.GONE);
-        captureFpsTile.setValue(selectedHighSpeedOption == null ? "—"
-                : selectedHighSpeedOption.fpsRange.getUpper() + " FPS");
-        captureFpsTile.setOnClickListener(v -> showFpsPicker(true));
-
         if (irisTile != null) {
             irisTile.setValue(caps != null && caps.supportsAperture() ? "AUTO" : "—");
             irisTile.setEnabled(caps != null && caps.supportsAperture());
