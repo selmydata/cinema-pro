@@ -14,8 +14,6 @@ import android.hardware.camera2.params.SessionConfiguration;
 import android.media.MediaRecorder;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
-import android.media.audiofx.AudioEffect;
-import android.media.audiofx.NoiseSuppressor;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
@@ -52,7 +50,6 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private CameraDevice device;
     private CameraCaptureSession session;
     private MediaRecorder recorder;
-    private NoiseSuppressor noiseSuppressor;
     private Surface previewSurface;
     private Surface recorderSurface;
     private volatile boolean recording;
@@ -156,8 +153,8 @@ final class Camera2VideoRecorder implements AutoCloseable {
             previewSurface = new Surface(texture);
             AudioDeviceInfo preferredInput = findPreferredInput(requestedAudioDeviceId);
             recorder = createRecorder(size, outputFile,
-                    requestedFpsRange == null ? 30 : requestedFpsRange.getUpper(), preferredInput);
-            if (requestedNoiseSuppression) configureNoiseSuppression(recorder);
+                    requestedFpsRange == null ? 30 : requestedFpsRange.getUpper(),
+                    preferredInput, requestedNoiseSuppression);
             recorderSurface = recorder.getSurface();
 
             manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
@@ -201,10 +198,13 @@ final class Camera2VideoRecorder implements AutoCloseable {
     }
 
     private MediaRecorder createRecorder(Size size, File file, int frameRate,
-                                         AudioDeviceInfo preferredInput) throws IOException {
+                                         AudioDeviceInfo preferredInput,
+                                         boolean voiceProcessedInput) throws IOException {
         MediaRecorder value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 ? new MediaRecorder(appContext) : new MediaRecorder();
-        value.setAudioSource(MediaRecorder.AudioSource.MIC);
+        value.setAudioSource(voiceProcessedInput
+                ? MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                : MediaRecorder.AudioSource.CAMCORDER);
         if (preferredInput != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 && !value.setPreferredDevice(preferredInput)) {
             postAudioProcessingWarning("The selected microphone could not be applied; using the system default.");
@@ -226,31 +226,6 @@ final class Camera2VideoRecorder implements AutoCloseable {
         value.setOrientationHint(0);
         value.prepare();
         return value;
-    }
-
-    private void configureNoiseSuppression(MediaRecorder value) {
-        Listener target = listener;
-        if (!NoiseSuppressor.isAvailable()) {
-            postAudioProcessingWarning("Noise reduction is unavailable on this device; recording without it.");
-            return;
-        }
-        try {
-            noiseSuppressor = NoiseSuppressor.create(value.getAudioSessionId());
-            if (noiseSuppressor == null
-                    || noiseSuppressor.setEnabled(true) != AudioEffect.SUCCESS) {
-                if (noiseSuppressor != null) {
-                    try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
-                    noiseSuppressor = null;
-                }
-                postAudioProcessingWarning("The audio device rejected noise reduction; recording without it.");
-            }
-        } catch (RuntimeException e) {
-            if (noiseSuppressor != null) {
-                try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
-                noiseSuppressor = null;
-            }
-            postAudioProcessingWarning("Could not enable noise reduction: " + e.getMessage());
-        }
     }
 
     private void configureRecordingSession(CameraDevice camera,
@@ -390,11 +365,6 @@ final class Camera2VideoRecorder implements AutoCloseable {
         if (device != null) {
             device.close();
             device = null;
-        }
-        if (noiseSuppressor != null) {
-            try { noiseSuppressor.setEnabled(false); } catch (RuntimeException ignored) {}
-            try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
-            noiseSuppressor = null;
         }
         if (recorder != null) {
             try { recorder.reset(); } catch (Exception ignored) {}
