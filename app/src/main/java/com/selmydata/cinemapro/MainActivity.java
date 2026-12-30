@@ -1038,9 +1038,9 @@ public final class MainActivity extends Activity {
     }
 
     private void showProjectMenu() {
-        boolean gridEnabled = finderOverlayViews != null
+        gridEnabled = finderOverlayViews != null
                 && finderOverlayViews.grid != null
-                && finderOverlayViews.grid.getVisibility() == View.VISIBLE;
+                && (gridEnabled || finderOverlayViews.grid.getVisibility() == View.VISIBLE);
         SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, gridEnabled,
                 meteredManualEnabled, levelEnabled, stabilizerEnabled, windFilterEnabled,
                 new SonyGlobalMenuDialog.Listener() {
@@ -1100,8 +1100,8 @@ public final class MainActivity extends Activity {
                         windFilterEnabled = enabled;
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("wind_filter_enabled", enabled).apply();
-                        toast(enabled ? "Noise reduction enabled for the next recording"
-                                : "Noise reduction disabled");
+                        toast(enabled ? "Voice-processed input selected for the next recording"
+                                : "Standard camcorder audio input selected");
                     }
 
                     @Override public void onStabilizerChanged(boolean enabled) {
@@ -1184,11 +1184,13 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Audio settings")
                 .setMessage(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                        ? "Select the microphone used for the next recording. Noise reduction uses "
-                                + "Android's NoiseSuppressor when available; it is a generic platform "
-                                + "effect, not Sony's proprietary wind filter."
-                        : "This Android version does not support selecting an individual audio input. "
-                                + "Noise reduction uses Android's NoiseSuppressor when available.")
+                        ? "Select the microphone for the next recording. The wind-filter option "
+                                + "switches to Android's voice-communication input preset, which may "
+                                + "activate device-side noise suppression. Processing is controlled "
+                                + "by the device and is not Sony's proprietary wind filter."
+                        : "This Android version cannot route to an individual input device. The "
+                                + "wind-filter option uses the voice-communication input preset; "
+                                + "actual noise processing depends on device support.")
                 .setSingleChoiceItems(labels.toArray(new String[0]), current,
                         (dialog, which) -> {
                             selectedAudioInputDeviceId = audioIds.get(which);
@@ -1201,14 +1203,14 @@ public final class MainActivity extends Activity {
                                     : "Microphone selected for the next recording");
                         })
                 .setNeutralButton(windFilterEnabled
-                                ? "Noise reduction: On" : "Noise reduction: Off",
+                                ? "Voice processing: On" : "Voice processing: Off",
                         (dialog, which) -> {
                             windFilterEnabled = !windFilterEnabled;
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                     .putBoolean("wind_filter_enabled", windFilterEnabled).apply();
                             toast(windFilterEnabled
-                                    ? "Noise reduction enabled for next recording"
-                                    : "Noise reduction disabled");
+                                    ? "Voice-processed input selected for next recording"
+                                    : "Standard camcorder audio input selected");
                         })
                 .setNegativeButton("Close", null)
                 .show();
