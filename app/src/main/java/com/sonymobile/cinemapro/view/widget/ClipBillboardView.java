@@ -245,6 +245,7 @@ public final class ClipBillboardView extends LinearLayout {
 
         ImageView stillView = new ImageView(getContext());
         stillView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        stillView.setClickable(true);
         root.addView(stillView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -386,7 +387,10 @@ public final class ClipBillboardView extends LinearLayout {
         videoView.setOnTouchListener((v, event) -> swipe.onTouchEvent(event));
 
         dialog.setContentView(root);
-        dialog.setOnDismissListener(ignored -> videoView.stopPlayback());
+        dialog.setOnDismissListener(ignored -> {
+            videoView.stopPlayback();
+            refreshClips();
+        });
         dialog.show();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
@@ -414,7 +418,6 @@ public final class ClipBillboardView extends LinearLayout {
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
                 throw new IOException("JPEG encoder returned false");
             }
-            refreshClips();
             Toast.makeText(getContext(), "Still saved: " + file.getName(),
                     Toast.LENGTH_SHORT).show();
         } catch (IOException e) {
