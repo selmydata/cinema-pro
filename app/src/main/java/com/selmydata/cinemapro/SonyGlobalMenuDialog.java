@@ -7,17 +7,17 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.Arrays;
 import java.util.List;
 
-/** Compact project and monitoring action list styled after the supplied Sony menu reference. */
+/** Right-hand, scrollable menu matching the supplied Xperia Cinema Pro frames. */
 final class SonyGlobalMenuDialog {
-    static final int ACTION_PROJECT_NAME = 0;
-    static final int ACTION_RESCAN_CAMERAS = 1;
-    static final int ACTION_RESET_SETTINGS = 2;
+    static final int ACTION_OPEN_PROJECT = 0;
+    static final int ACTION_CINEMA_LIBRARY = 1;
+    static final int ACTION_LEVEL_CALIBRATION = 2;
+    static final int ACTION_TUTORIAL = 3;
 
     static final int GUIDE_239 = 0;
     static final int GUIDE_2_00 = 1;
@@ -33,29 +33,34 @@ final class SonyGlobalMenuDialog {
         void onAction(int action);
         void onFrameGuideSelected(int selection);
         void onGridChanged(boolean enabled);
-        void onHistogramChanged(boolean enabled);
+        void onMeteredManualChanged(boolean enabled);
+        void onLevelChanged(boolean enabled);
+        void onStabilizerChanged(boolean enabled);
     }
 
     private SonyGlobalMenuDialog() {}
 
     static void show(Activity activity, int selectedGuide, boolean gridEnabled,
-                     boolean histogramEnabled, Listener listener) {
+                     boolean meteredManualEnabled, boolean levelEnabled,
+                     boolean stabilizerEnabled, Listener listener) {
         if (activity == null || activity.isFinishing()) return;
         FrameLayout host = activity.findViewById(R.id.control_frame);
         if (host == null) return;
 
-        removeOverlay(host);
+        View previous = host.findViewWithTag(OVERLAY_TAG);
+        if (previous != null) host.removeView(previous);
+        View previousPicker = host.findViewWithTag("cinema-pro-setting-overlay");
+        if (previousPicker != null) host.removeView(previousPicker);
 
         View overlay = LayoutInflater.from(activity).inflate(
                 R.layout.dialog_setting_base, host, false);
         overlay.setTag(OVERLAY_TAG);
         host.addView(overlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView title = overlay.findViewById(R.id.top_title);
         if (title != null) {
-            title.setText(R.string.cinema_rec_2nd_menu_title_txt);
+            title.setText("Menu");
             title.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             title.setSingleLine(true);
         }
@@ -72,46 +77,47 @@ final class SonyGlobalMenuDialog {
         View menu = LayoutInflater.from(activity).inflate(
                 R.layout.dialog_global_menu_native, content, false);
         content.addView(menu, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        bindAction(menu, R.id.menu_project_name, ACTION_PROJECT_NAME, overlay, listener);
-        bindAction(menu, R.id.menu_rescan_cameras, ACTION_RESCAN_CAMERAS, overlay, listener);
-        bindAction(menu, R.id.menu_reset_settings, ACTION_RESET_SETTINGS, overlay, listener);
+        bindAction(menu, R.id.menu_open_project, ACTION_OPEN_PROJECT, overlay, listener);
+        bindAction(menu, R.id.menu_cinema_library, ACTION_CINEMA_LIBRARY, overlay, listener);
+        bindAction(menu, R.id.menu_level_calibration, ACTION_LEVEL_CALIBRATION, overlay, listener);
+        bindAction(menu, R.id.menu_tutorial, ACTION_TUTORIAL, overlay, listener);
 
+        TextView stabilizerValue = menu.findViewById(R.id.menu_stabilizer_value);
+        TextView meterValue = menu.findViewById(R.id.menu_metered_manual_value);
         TextView frameValue = menu.findViewById(R.id.menu_frame_guide_value);
         TextView gridValue = menu.findViewById(R.id.menu_grid_value);
-        TextView histogramValue = menu.findViewById(R.id.menu_histogram_value);
-        LinearLayout frameRow = menu.findViewById(R.id.menu_frame_guide);
-        LinearLayout gridRow = menu.findViewById(R.id.menu_grid_lines);
-        LinearLayout histogramRow = menu.findViewById(R.id.menu_histogram);
+        TextView levelValue = menu.findViewById(R.id.menu_level_value);
+        update(stabilizerValue, onOff(stabilizerEnabled));
+        update(meterValue, onOff(meteredManualEnabled));
+        update(frameValue, FRAME_LINE_LABELS.get(safeGuideIndex(selectedGuide)));
+        update(gridValue, onOff(gridEnabled));
+        update(levelValue, onOff(levelEnabled));
 
-        final int[] frameSelection = {safeGuideIndex(selectedGuide)};
-        final boolean[] gridState = {gridEnabled};
-        final boolean[] histogramState = {histogramEnabled};
-        updateText(frameValue, FRAME_LINE_LABELS.get(frameSelection[0]));
-        updateText(gridValue, onOff(gridState[0]));
-        updateText(histogramValue, histogramLabel(histogramState[0]));
+        bindToggle(menu, R.id.menu_stabilizer, stabilizerValue, stabilizerEnabled,
+                listener == null ? null : listener::onStabilizerChanged);
+        bindToggle(menu, R.id.menu_metered_manual, meterValue, meteredManualEnabled,
+                listener == null ? null : listener::onMeteredManualChanged);
+        bindToggle(menu, R.id.menu_grid_lines, gridValue, gridEnabled,
+                listener == null ? null : listener::onGridChanged);
+        bindToggle(menu, R.id.menu_level, levelValue, levelEnabled,
+                listener == null ? null : listener::onLevelChanged);
 
+        View frameRow = menu.findViewById(R.id.menu_frame_guide);
         if (frameRow != null) {
+            final int[] frameSelection = {safeGuideIndex(selectedGuide)};
             frameRow.setOnClickListener(v -> {
                 frameSelection[0] = (frameSelection[0] + 1) % FRAME_LINE_LABELS.size();
-                updateText(frameValue, FRAME_LINE_LABELS.get(frameSelection[0]));
+                update(frameValue, FRAME_LINE_LABELS.get(frameSelection[0]));
                 if (listener != null) listener.onFrameGuideSelected(frameSelection[0]);
             });
         }
-        if (gridRow != null) {
-            gridRow.setOnClickListener(v -> {
-                gridState[0] = !gridState[0];
-                updateText(gridValue, onOff(gridState[0]));
-                if (listener != null) listener.onGridChanged(gridState[0]);
-            });
-        }
-        if (histogramRow != null) {
-            histogramRow.setOnClickListener(v -> {
-                histogramState[0] = !histogramState[0];
-                updateText(histogramValue, histogramLabel(histogramState[0]));
-                if (listener != null) listener.onHistogramChanged(histogramState[0]);
+
+        View windFilter = menu.findViewById(R.id.menu_wind_filter);
+        if (windFilter != null) {
+            windFilter.setOnClickListener(v -> {
+                if (listener != null) listener.onAction(ACTION_TUTORIAL);
             });
         }
 
@@ -134,6 +140,20 @@ final class SonyGlobalMenuDialog {
         overlay.requestFocus();
     }
 
+    private interface ToggleListener { void onChanged(boolean enabled); }
+
+    private static void bindToggle(View root, int id, TextView value, boolean initial,
+                                   ToggleListener listener) {
+        View row = root.findViewById(id);
+        if (row == null) return;
+        final boolean[] state = {initial};
+        row.setOnClickListener(v -> {
+            state[0] = !state[0];
+            update(value, onOff(state[0]));
+            if (listener != null) listener.onChanged(state[0]);
+        });
+    }
+
     private static void bindAction(View root, int id, int action, View overlay,
                                    Listener listener) {
         View item = root.findViewById(id);
@@ -146,7 +166,7 @@ final class SonyGlobalMenuDialog {
         });
     }
 
-    private static void updateText(TextView view, String value) {
+    private static void update(TextView view, String value) {
         if (view != null) view.setText(value);
     }
 
@@ -154,8 +174,7 @@ final class SonyGlobalMenuDialog {
         return Math.max(GUIDE_239, Math.min(GUIDE_OFF, selection));
     }
 
-    private static String onOff(boolean enabled) { return enabled ? "ON" : "OFF"; }
-    private static String histogramLabel(boolean enabled) { return enabled ? "LUMINANCE" : "OFF"; }
+    private static String onOff(boolean enabled) { return enabled ? "On" : "Off"; }
 
     private static void hide(View root, int id) {
         View view = root.findViewById(id);
@@ -166,12 +185,5 @@ final class SonyGlobalMenuDialog {
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
-    }
-
-    private static void removeOverlay(FrameLayout host) {
-        View old = host.findViewWithTag(OVERLAY_TAG);
-        if (old != null) host.removeView(old);
-        View oldSetting = host.findViewWithTag("cinema-pro-setting-overlay");
-        if (oldSetting != null) host.removeView(oldSetting);
     }
 }
