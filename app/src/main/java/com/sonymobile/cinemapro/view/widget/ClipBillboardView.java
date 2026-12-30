@@ -153,6 +153,11 @@ public final class ClipBillboardView extends LinearLayout {
         }
     }
 
+    public void openAllFiles() {
+        refreshClips();
+        showAllFiles();
+    }
+
     private void showAllFiles() {
         if (mediaFiles.isEmpty()) {
             Toast.makeText(getContext(), "No clips or grabbed stills yet",
