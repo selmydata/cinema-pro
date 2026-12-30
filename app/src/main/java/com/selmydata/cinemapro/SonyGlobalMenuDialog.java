@@ -37,13 +37,14 @@ final class SonyGlobalMenuDialog {
         void onMeteredManualChanged(boolean enabled);
         void onLevelChanged(boolean enabled);
         void onStabilizerChanged(boolean enabled);
+        void onWindFilterChanged(boolean enabled);
     }
 
     private SonyGlobalMenuDialog() {}
 
     static void show(Activity activity, int selectedGuide, boolean gridEnabled,
                      boolean meteredManualEnabled, boolean levelEnabled,
-                     boolean stabilizerEnabled, Listener listener) {
+                     boolean stabilizerEnabled, boolean windFilterEnabled, Listener listener) {
         if (activity == null || activity.isFinishing()) return;
         FrameLayout host = activity.findViewById(R.id.control_frame);
         if (host == null) return;
@@ -90,11 +91,13 @@ final class SonyGlobalMenuDialog {
         TextView frameValue = menu.findViewById(R.id.menu_frame_guide_value);
         TextView gridValue = menu.findViewById(R.id.menu_grid_value);
         TextView levelValue = menu.findViewById(R.id.menu_level_value);
+        TextView windFilterValue = menu.findViewById(R.id.menu_wind_filter_value);
         update(stabilizerValue, onOff(stabilizerEnabled));
         update(meterValue, onOff(meteredManualEnabled));
         update(frameValue, FRAME_LINE_LABELS.get(safeGuideIndex(selectedGuide)));
         update(gridValue, onOff(gridEnabled));
         update(levelValue, onOff(levelEnabled));
+        update(windFilterValue, onOff(windFilterEnabled));
 
         bindToggle(menu, R.id.menu_stabilizer, stabilizerValue, stabilizerEnabled,
                 listener == null ? null : listener::onStabilizerChanged);
@@ -115,12 +118,8 @@ final class SonyGlobalMenuDialog {
             });
         }
 
-        View windFilter = menu.findViewById(R.id.menu_wind_filter);
-        if (windFilter != null) {
-            windFilter.setOnClickListener(v -> {
-                if (listener != null) listener.onAction(ACTION_WIND_FILTER);
-            });
-        }
+        bindToggle(menu, R.id.menu_wind_filter, windFilterValue, windFilterEnabled,
+                listener == null ? null : listener::onWindFilterChanged);
 
         View left = overlay.findViewById(R.id.left);
         View bottom = overlay.findViewById(R.id.bottom);
