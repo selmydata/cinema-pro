@@ -190,6 +190,7 @@ jobs:
           exit 1
 
       - name: Capture the app in the Sony landscape workspace
+        id: capture_ui
         if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
         shell: bash
         timeout-minutes: 4
@@ -197,7 +198,9 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           SCREENSHOT="$GITHUB_WORKSPACE/cinema-pro-ui.png"
+          DEVICE_SCREENSHOT="/sdcard/cinema-pro-ui.png"
           test -s "$APK"
+          rm -f "$SCREENSHOT"
 
           INSTALL_OUTPUT="$(timeout 60s adb -s "$ANDROID_SERIAL" install -r "$APK" 2>&1)"
           printf '%s\\n' "$INSTALL_OUTPUT"
@@ -232,21 +235,108 @@ jobs:
             exit 1
           fi
 
-          timeout 15s adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$SCREENSHOT"
-          test -s "$SCREENSHOT"
+          # Capture to a device file, then pull it. Streaming a large PNG over
+          # exec-out can be cut short by a slow ADB pipe on the hosted emulator.
+          CAPTURE_OK=0
+          for attempt in 1 2 3; do
+            echo "Screenshot capture attempt $attempt/3"
+            rm -f "$SCREENSHOT"
+            timeout 60s adb -s "$ANDROID_SERIAL" shell rm -f "$DEVICE_SCREENSHOT" || true
+            if timeout 60s adb -s "$ANDROID_SERIAL" shell screencap -p "$DEVICE_SCREENSHOT" \
+                && timeout 60s adb -s "$ANDROID_SERIAL" pull "$DEVICE_SCREENSHOT" "$SCREENSHOT"; then
+              if python3 - "$SCREENSHOT" <<'PY'
+          import struct
+          import sys
+          import zlib
+
+          path = sys.argv[1]
+          with open(path, "rb") as image_file:
+              data = image_file.read()
+          signature = b"\x89PNG\r\n\x1a\n"
+          if not data.startswith(signature):
+              raise SystemExit("Screenshot is not a PNG")
+          offset = len(signature)
+          decoder = zlib.decompressobj()
+          saw_header = False
+          saw_data = False
+          saw_end = False
+          dimensions = None
+          while offset < len(data):
+              if offset + 12 > len(data):
+                  raise SystemExit("Truncated PNG chunk header")
+              length = struct.unpack(">I", data[offset:offset + 4])[0]
+              kind = data[offset + 4:offset + 8]
+              payload_start = offset + 8
+              payload_end = payload_start + length
+              chunk_end = payload_end + 4
+              if chunk_end > len(data):
+                  raise SystemExit("Truncated PNG chunk payload")
+              payload = data[payload_start:payload_end]
+              stored_crc = struct.unpack(">I", data[payload_end:chunk_end])[0]
+              actual_crc = zlib.crc32(kind)
+              actual_crc = zlib.crc32(payload, actual_crc) & 0xffffffff
+              if stored_crc != actual_crc:
+                  raise SystemExit("PNG CRC mismatch in " + kind.decode("ascii", "replace"))
+              if kind == b"IHDR":
+                  if length != 13:
+                      raise SystemExit("Invalid PNG IHDR")
+                  width, height, depth, color, compression, filtering, interlace = struct.unpack(
+                      ">IIBBBBB", payload)
+                  if width <= 0 or height <= 0:
+                      raise SystemExit("Invalid PNG dimensions")
+                  dimensions = (width, height)
+                  saw_header = True
+              elif kind == b"IDAT":
+                  saw_data = True
+                  decoder.decompress(payload)
+              elif kind == b"IEND":
+                  if length != 0:
+                      raise SystemExit("Invalid PNG IEND")
+                  saw_end = True
+                  offset = chunk_end
+                  break
+              offset = chunk_end
+          if not (saw_header and saw_data and saw_end):
+              raise SystemExit("PNG is missing IHDR, IDAT, or IEND")
+          if offset != len(data):
+              raise SystemExit("Unexpected trailing bytes after PNG IEND")
+          if not decoder.eof:
+              raise SystemExit("PNG image data stream is incomplete")
+          print("PNG fully decoded and CRC-validated: %sx%s" % dimensions)
+          PY
+              then
+                CAPTURE_OK=1
+                break
+              fi
+            fi
+            echo "Screenshot attempt $attempt was incomplete; retrying."
+            rm -f "$SCREENSHOT"
+            sleep 2
+          done
+          if [[ "$CAPTURE_OK" != "1" ]]; then
+            echo "::error::Could not capture a complete, CRC-valid Cinema Pro screenshot after three attempts."
+            timeout 15s adb -s "$ANDROID_SERIAL" logcat -d -t 800 || true
+            exit 1
+          fi
           file "$SCREENSHOT"
-          file "$SCREENSHOT" | grep -F "PNG image data"
           echo "Verified Cinema Pro UI screenshot captured: $SCREENSHOT"
           ls -lh "$SCREENSHOT"
 
-      - name: Upload debug APK and UI screenshot
+      - name: Upload debug APK
         if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cinema-pro-api30-debug-apk-and-ui-${{ github.sha }}
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            cinema-pro-ui.png
+          name: cinema-pro-api30-debug-apk-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload verified UI screenshot
+        if: ${{ steps.capture_ui.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cinema-pro-api30-ui-screenshot-${{ github.sha }}
+          path: cinema-pro-ui.png
           if-no-files-found: error
           retention-days: 14
 
