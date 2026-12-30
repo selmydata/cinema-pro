@@ -49,6 +49,8 @@ import com.sonymobile.cinemapro.view.widget.FrameLineView;
 import com.sonymobile.cinemapro.view.widget.GridLineView;
 import com.sonymobile.cinemapro.view.widget.TouchAutoFocusView;
 import com.sonymobile.cinemapro.view.widget.ZoomView;
+import com.sonymobile.cinemapro.view.widget.MeteredManualView;
+import androidx.constraintlayout.widget.ConstraintLayout;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -68,7 +70,10 @@ public final class MainActivity extends Activity {
 
     private TextureView preview;
     private FrameLayout surfaceContainer;
+    private View viewFinderOverlay;
     private TouchAutoFocusView touchFocusView;
+    private MeteredManualView meteredManualView;
+    private View spiritLevelView;
     private int selectedFrameGuideIndex = SonyGlobalMenuDialog.GUIDE_OFF;
     private static final float[] FRAME_GUIDE_RATIOS = {
             2.39f, 2f, 16f / 9f, 4f / 3f, 0f
@@ -142,7 +147,11 @@ public final class MainActivity extends Activity {
     private boolean started;
     private boolean recording;
     private boolean recordingStarting;
+    private boolean recordingPresentationActive;
     private boolean tilesReady;
+    private boolean meteredManualEnabled;
+    private boolean levelEnabled = true;
+    private boolean stabilizerEnabled;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -188,6 +197,14 @@ public final class MainActivity extends Activity {
                 }
             });
         }
+        viewFinderOverlay = viewFinder.findViewById(R.id.view_finder_overlay);
+        meteredManualView = viewFinder.findViewById(R.id.metered_manual_view);
+        if (meteredManualView != null) {
+            meteredManualView.setMax(100);
+            meteredManualView.setProgress(50);
+            meteredManualView.setEnabled(false);
+            meteredManualView.setVisibility(View.GONE);
+        }
         finderOverlayViews = new ViewFinderOverlayViews(
                 viewFinder.findViewById(R.id.frame_line_view),
                 viewFinder.findViewById(R.id.grid_line_view),
@@ -206,8 +223,19 @@ public final class MainActivity extends Activity {
         }
 
         selectedFrameGuideIndex = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getInt("frame_guide_index", SonyGlobalMenuDialog.GUIDE_OFF);
+                .getInt("frame_guide_index", SonyGlobalMenuDialog.GUIDE_16_9);
+        meteredManualEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("metered_manual", false);
+        levelEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("level_enabled", true);
+        stabilizerEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("stabilizer_enabled", false);
         applyFrameGuideSelection(selectedFrameGuideIndex);
+        spiritLevelView = controlRoot.findViewById(R.id.spirit_level);
+        if (spiritLevelView != null) spiritLevelView.setVisibility(levelEnabled ? View.VISIBLE : View.GONE);
+        if (meteredManualView != null) {
+            meteredManualView.setVisibility(meteredManualEnabled ? View.VISIBLE : View.GONE);
+        }
         projectNameView = controlRoot.findViewById(R.id.project_name);
         clipValueView = controlRoot.findViewById(R.id.clip_value);
         audioLevelWidget = controlRoot.findViewById(R.id.audio_level_widget);
@@ -784,18 +812,22 @@ public final class MainActivity extends Activity {
     }
 
     private void showProjectMenu() {
-        boolean histogramEnabled = finderOverlayViews != null
-                && finderOverlayViews.histogram != null
-                && finderOverlayViews.histogram.getVisibility() == View.VISIBLE;
         boolean gridEnabled = finderOverlayViews != null
                 && finderOverlayViews.grid != null
                 && finderOverlayViews.grid.getVisibility() == View.VISIBLE;
-        SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, gridEnabled, histogramEnabled,
+        SonyGlobalMenuDialog.show(this, selectedFrameGuideIndex, gridEnabled,
+                meteredManualEnabled, levelEnabled, stabilizerEnabled,
                 new SonyGlobalMenuDialog.Listener() {
                     @Override public void onAction(int action) {
-                        if (action == SonyGlobalMenuDialog.ACTION_PROJECT_NAME) editProjectName();
-                        else if (action == SonyGlobalMenuDialog.ACTION_RESCAN_CAMERAS) restartDiscovery();
-                        else if (action == SonyGlobalMenuDialog.ACTION_RESET_SETTINGS) resetCurrentCameraSettings();
+                        if (action == SonyGlobalMenuDialog.ACTION_OPEN_PROJECT) {
+                            showProjectBrowser();
+                        } else if (action == SonyGlobalMenuDialog.ACTION_CINEMA_LIBRARY) {
+                            showCinemaLibrary();
+                        } else if (action == SonyGlobalMenuDialog.ACTION_LEVEL_CALIBRATION) {
+                            toast("Level calibration is not available on this device yet");
+                        } else if (action == SonyGlobalMenuDialog.ACTION_TUTORIAL) {
+                            toast("Intelligent wind filtering is not exposed by this Camera2 device");
+                        }
                     }
 
                     @Override public void onFrameGuideSelected(int selection) {
@@ -806,13 +838,47 @@ public final class MainActivity extends Activity {
                         if (finderOverlayViews != null && finderOverlayViews.grid != null) {
                             finderOverlayViews.grid.setVisibility(enabled ? View.VISIBLE : View.INVISIBLE);
                         }
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("grid_enabled", enabled).apply();
                     }
 
-                    @Override public void onHistogramChanged(boolean enabled) {
-                        if (finderOverlayViews != null && finderOverlayViews.histogram != null) {
-                            finderOverlayViews.histogram.setVisibility(
-                                    enabled ? View.VISIBLE : View.INVISIBLE);
+                    @Override public void onMeteredManualChanged(boolean enabled) {
+                        if (enabled && (capabilities == null || !capabilities.supportsManualExposure())) {
+                            meteredManualEnabled = false;
+                            toast("Metered manual requires manual sensor support");
+                        } else {
+                            meteredManualEnabled = enabled;
                         }
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("metered_manual", meteredManualEnabled).apply();
+                        if (meteredManualView != null) {
+                            meteredManualView.setVisibility(meteredManualEnabled ? View.VISIBLE : View.GONE);
+                            meteredManualView.setProgress(50);
+                        }
+                    }
+
+                    @Override public void onLevelChanged(boolean enabled) {
+                        levelEnabled = enabled;
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("level_enabled", enabled).apply();
+                        if (spiritLevelView != null) {
+                            spiritLevelView.setVisibility(enabled && !recording
+                                    ? View.VISIBLE : View.GONE);
+                        }
+                    }
+
+                    @Override public void onStabilizerChanged(boolean enabled) {
+                        if (capabilities == null || !capabilities.videoStabilization) {
+                            stabilizerEnabled = false;
+                            toast("Video stabilization is not exposed by this camera");
+                        } else {
+                            stabilizerEnabled = enabled;
+                            if (previewController != null) {
+                                previewController.setVideoStabilization(enabled);
+                            }
+                        }
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putBoolean("stabilizer_enabled", stabilizerEnabled).apply();
                     }
                 });
     }
@@ -1038,6 +1104,7 @@ public final class MainActivity extends Activity {
                     uiHandler.post(timecodeRunnable);
                 }
                 recordButton.setImageResource(R.drawable.cine_rec_stop_rec_button);
+                setRecordingPresentation(true);
 
             }
 
@@ -1047,6 +1114,7 @@ public final class MainActivity extends Activity {
                 uiHandler.removeCallbacks(timecodeRunnable);
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
                 recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
+                setRecordingPresentation(false);
 
                 if (clipBillboardView != null) clipBillboardView.refreshClips();
                 if (memoryView != null) memoryView.updateAvailableSpace();
@@ -1063,12 +1131,64 @@ public final class MainActivity extends Activity {
                 uiHandler.removeCallbacks(timecodeRunnable);
                 if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
                 recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
+                setRecordingPresentation(false);
 
                 Log.e(TAG, message);
                 toast(message);
                 startSelectedPreview();
             }
         }));
+    }
+
+    private void setRecordingPresentation(boolean active) {
+        if (recordingPresentationActive == active || surfaceContainer == null) return;
+        recordingPresentationActive = active;
+
+        int endMargin = getResources().getDimensionPixelSize(active
+                ? R.dimen.cinema_pro_recording_frame_width
+                : R.dimen.cinema_pro_setting_frame_width);
+        applyPreviewEndMargin(surfaceContainer, endMargin);
+        applyPreviewEndMargin(viewFinderOverlay, endMargin);
+
+        setControlVisibility(R.id.right, active ? View.GONE : View.VISIBLE);
+        setControlVisibility(R.id.button_layout, active ? View.GONE : View.VISIBLE);
+        setControlVisibility(R.id.grab, active ? View.GONE : View.VISIBLE);
+        if (clipBillboardView != null) {
+            clipBillboardView.setVisibility(active ? View.GONE : View.VISIBLE);
+        }
+        setParentVisibility(hdrValueText, active ? View.GONE : View.VISIBLE);
+        setParentVisibility(formatValueText, active ? View.GONE : View.VISIBLE);
+        if (spiritLevelView != null) {
+            spiritLevelView.setVisibility(!active && levelEnabled ? View.VISIBLE : View.GONE);
+        }
+        if (recordTimeText != null) {
+            recordTimeText.setTextColor(active ? 0xFFE05A5A : Color.WHITE);
+        }
+        surfaceContainer.post(this::updatePreviewViewport);
+    }
+
+    private void applyPreviewEndMargin(View view, int marginEnd) {
+        if (view == null) return;
+        ViewGroup.LayoutParams raw = view.getLayoutParams();
+        if (raw instanceof ConstraintLayout.LayoutParams) {
+            ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) raw;
+            if (params.getMarginEnd() != marginEnd) {
+                params.setMarginEnd(marginEnd);
+                view.setLayoutParams(params);
+            }
+        }
+    }
+
+    private void setControlVisibility(int id, int visibility) {
+        if (controlRoot == null) return;
+        View view = controlRoot.findViewById(id);
+        if (view != null) view.setVisibility(visibility);
+    }
+
+    private void setParentVisibility(View child, int visibility) {
+        if (child != null && child.getParent() instanceof View) {
+            ((View) child.getParent()).setVisibility(visibility);
+        }
     }
 
     private void toggleCompositionGrid() {
