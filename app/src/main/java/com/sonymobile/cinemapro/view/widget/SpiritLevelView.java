@@ -20,6 +20,11 @@ public final class SpiritLevelView extends LinearLayout implements SensorEventLi
     private TiltAngleView tilt;
     private float roll;
     private float pitch;
+    private float calibrationRoll;
+    private float calibrationPitch;
+    private static final String PREFS = "cinema_pro_project";
+    private static final String PREF_CALIBRATION_ROLL = "level_calibration_roll";
+    private static final String PREF_CALIBRATION_PITCH = "level_calibration_pitch";
 
     public SpiritLevelView(Context context) { this(context, null); }
     public SpiritLevelView(Context context, AttributeSet attrs) { this(context, attrs, 0); }
@@ -28,6 +33,10 @@ public final class SpiritLevelView extends LinearLayout implements SensorEventLi
         sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
         rotationSensor = sensorManager == null ? null
                 : sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        android.content.SharedPreferences preferences = context.getSharedPreferences(
+                PREFS, Context.MODE_PRIVATE);
+        calibrationRoll = preferences.getFloat(PREF_CALIBRATION_ROLL, 0f);
+        calibrationPitch = preferences.getFloat(PREF_CALIBRATION_PITCH, 0f);
     }
 
     @Override protected void onFinishInflate() {
@@ -60,11 +69,46 @@ public final class SpiritLevelView extends LinearLayout implements SensorEventLi
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 
+    public boolean isCalibrationAvailable() {
+        return rotationSensor != null;
+    }
+
+    /** Zeroes the displayed level at the device's current physical orientation. */
+    public boolean calibrateToCurrentOrientation() {
+        if (rotationSensor == null) return false;
+        calibrationRoll = roll;
+        calibrationPitch = pitch;
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putFloat(PREF_CALIBRATION_ROLL, calibrationRoll)
+                .putFloat(PREF_CALIBRATION_PITCH, calibrationPitch)
+                .apply();
+        updateAngle();
+        return true;
+    }
+
+    public void resetCalibration() {
+        calibrationRoll = 0f;
+        calibrationPitch = 0f;
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(PREF_CALIBRATION_ROLL)
+                .remove(PREF_CALIBRATION_PITCH)
+                .apply();
+        updateAngle();
+    }
+
+    private static float wrapDegrees(float value) {
+        while (value > 180f) value -= 360f;
+        while (value < -180f) value += 360f;
+        return value;
+    }
+
     private void updateAngle() {
+        float correctedRoll = wrapDegrees(roll - calibrationRoll);
+        float correctedPitch = wrapDegrees(pitch - calibrationPitch);
         if (tilt != null) {
-            tilt.setAngle(roll, pitch);
+            tilt.setAngle(correctedRoll, correctedPitch);
             tilt.setContentDescription(String.format(Locale.US,
-                    "Roll %.1f degrees, pitch %.1f degrees", roll, pitch));
+                    "Roll %.1f degrees, pitch %.1f degrees", correctedRoll, correctedPitch));
         }
     }
 
