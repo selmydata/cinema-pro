@@ -8,6 +8,7 @@ import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.camera2.params.RggbChannelVector;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
@@ -79,7 +80,7 @@ final class Camera2PreviewController implements AutoCloseable {
     private final CameraCaptureSession.CaptureCallback previewCaptureCallback =
             new CameraCaptureSession.CaptureCallback() {
                 @Override public void onCaptureCompleted(CameraCaptureSession session,
-                        CaptureRequest request, CaptureResult result) {
+                        CaptureRequest request, TotalCaptureResult result) {
                     Long exposure = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
                     Integer sensitivity = result.get(CaptureResult.SENSOR_SENSITIVITY);
                     ExposureListener listener = exposureListener;
