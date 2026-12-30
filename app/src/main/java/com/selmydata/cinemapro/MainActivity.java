@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
 import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
@@ -30,6 +33,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.ImageView;
@@ -60,6 +64,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.HashSet;
 
 public final class MainActivity extends Activity {
     private static final String TAG = "CinemaProCamera2";
@@ -67,6 +73,8 @@ public final class MainActivity extends Activity {
     private static final int RECORD_PERMISSION = 42;
     private static final String PREFS = "cinema_pro_project";
     private static final String PREF_PROJECT_NAME = "project_name";
+    private static final String PREF_PROJECTS = "projects";
+    private static final String PROJECT_BROWSER_TAG = "sony-cinema-pro-project-browser";
 
     private TextureView preview;
     private FrameLayout surfaceContainer;
@@ -984,9 +992,220 @@ public final class MainActivity extends Activity {
                     if (!name.isEmpty()) {
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putString(PREF_PROJECT_NAME, name).apply();
+                        rememberProjectName(name);
                         if (projectNameView != null) projectNameView.setText(name);
                     }
                 }).show();
+    }
+
+    private void rememberProjectName(String name) {
+        if (name == null || name.trim().isEmpty()) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        Set<String> saved = new HashSet<>(prefs.getStringSet(PREF_PROJECTS, Collections.emptySet()));
+        saved.add(name.trim());
+        prefs.edit().putStringSet(PREF_PROJECTS, saved).apply();
+    }
+
+    private void showProjectBrowser() {
+        FrameLayout host = findViewById(android.R.id.content);
+        if (host == null || host.findViewWithTag(PROJECT_BROWSER_TAG) != null) return;
+
+        View browser = new FrameLayout(this);
+        browser.setTag(PROJECT_BROWSER_TAG);
+        browser.setFocusableInTouchMode(true);
+        browser.setBackgroundColor(0xFF111116);
+        host.addView(browser, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        browser.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(18), 0, dp(18), 0);
+        header.setBackgroundColor(0xFF1C1C22);
+        page.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
+
+        TextView back = new TextView(this);
+        back.setText("‹");
+        back.setTextSize(30);
+        back.setTextColor(Color.WHITE);
+        back.setGravity(Gravity.CENTER);
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(52)));
+        TextView title = new TextView(this);
+        title.setText("Projects");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(18);
+        title.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(2);
+        grid.setUseDefaultMargins(false);
+        grid.setPadding(dp(8), dp(8), dp(8), dp(8));
+        scroll.addView(grid, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        addProjectCard(grid, "New project", "＋", true, () -> {
+            EditText input = new EditText(this);
+            input.setSingleLine(true);
+            input.setHint("Project name");
+            input.setText("Cinema Pro");
+            new AlertDialog.Builder(this)
+                    .setTitle("New project")
+                    .setView(input)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Create", (dialog, which) -> {
+                        String name = input.getText().toString().trim();
+                        if (name.isEmpty()) name = "Cinema Pro";
+                        rememberProjectName(name);
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putString(PREF_PROJECT_NAME, name).apply();
+                        if (projectNameView != null) projectNameView.setText(name);
+                        if (clipValueView != null) clipValueView.setText("01");
+                        closeProjectBrowser(browser);
+                    }).show();
+        });
+
+        Set<String> names = new HashSet<>(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getStringSet(PREF_PROJECTS, Collections.emptySet()));
+        names.add(getProjectName());
+        List<String> orderedNames = new ArrayList<>(names);
+        Collections.sort(orderedNames, String.CASE_INSENSITIVE_ORDER);
+        for (String name : orderedNames) {
+            addProjectCard(grid, name, "Project", false, () -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString(PREF_PROJECT_NAME, name).apply();
+                if (projectNameView != null) projectNameView.setText(name);
+                if (clipValueView != null) clipValueView.setText("01");
+                if (clipBillboardView != null) clipBillboardView.refreshClips();
+                closeProjectBrowser(browser);
+            });
+        }
+
+        View.OnClickListener close = v -> closeProjectBrowser(browser);
+        back.setOnClickListener(close);
+        browser.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK
+                    && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                closeProjectBrowser(browser);
+                return true;
+            }
+            return false;
+        });
+        browser.requestFocus();
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    private void addProjectCard(GridLayout grid, String name, String detail,
+                                boolean isNew, Runnable action) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(12), dp(12));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(isNew ? 0xFF303039 : 0xFF25252E);
+        background.setCornerRadius(dp(2));
+        card.setBackground(background);
+
+        TextView artwork = new TextView(this);
+        artwork.setGravity(Gravity.CENTER);
+        artwork.setText(isNew ? "＋" : "◈");
+        artwork.setTextSize(isNew ? 32 : 25);
+        artwork.setTextColor(isNew ? 0xFFF6D36A : 0xFFB6B6C0);
+        card.addView(artwork, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextView project = new TextView(this);
+        project.setText(name);
+        project.setTextColor(Color.WHITE);
+        project.setTextSize(15);
+        project.setSingleLine(true);
+        project.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        card.addView(project, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView caption = new TextView(this);
+        caption.setText(detail);
+        caption.setTextColor(0xFFBDBDC6);
+        caption.setTextSize(11);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        captionParams.topMargin = dp(3);
+        card.addView(caption, captionParams);
+
+        GridLayout.LayoutParams params = new GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                GridLayout.spec(GridLayout.UNDEFINED));
+        params.width = 0;
+        params.height = dp(158);
+        params.setMargins(dp(4), dp(4), dp(4), dp(4));
+        grid.addView(card, params);
+        card.setOnClickListener(v -> action.run());
+    }
+
+    private void closeProjectBrowser(View browser) {
+        if (browser != null && browser.getParent() instanceof ViewGroup) {
+            ((ViewGroup) browser.getParent()).removeView(browser);
+        }
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    private void showCinemaLibrary() {
+        File movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        File folder = movies == null ? new File(getFilesDir(), "Movies/CinemaPro")
+                : new File(movies, "CinemaPro");
+        File[] clips = folder.listFiles((dir, name) ->
+                name != null && name.toLowerCase(Locale.US).endsWith(".mp4"));
+        if (clips == null || clips.length == 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Cinema Library")
+                    .setMessage("No recorded clips are available yet.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        Arrays.sort(clips, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        String[] labels = new String[clips.length];
+        for (int i = 0; i < clips.length; i++) labels[i] = clips[i].getName();
+        new AlertDialog.Builder(this)
+                .setTitle("Cinema Library")
+                .setItems(labels, (dialog, which) -> openCinemaClip(clips[which]))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void openCinemaClip(File file) {
+        MediaScannerConnection.scanFile(this, new String[]{file.getAbsolutePath()},
+                new String[]{"video/mp4"}, (path, uri) -> runOnUiThread(() -> {
+                    if (uri == null) {
+                        toast("Could not open this clip");
+                        return;
+                    }
+                    Intent intent = new Intent(Intent.ACTION_VIEW);
+                    intent.setDataAndType(uri, "video/mp4");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try {
+                        startActivity(intent);
+                    } catch (android.content.ActivityNotFoundException e) {
+                        toast("No video player is installed");
+                    }
+                }));
     }
 
     private String getProjectName() {
