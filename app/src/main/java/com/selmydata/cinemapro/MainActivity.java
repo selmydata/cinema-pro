@@ -29,6 +29,7 @@ import android.util.Size;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.TextureView;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -75,8 +76,12 @@ public final class MainActivity extends Activity {
     private static final String PREF_PROJECT_NAME = "project_name";
     private static final String PREF_PROJECTS = "projects";
     private static final String PROJECT_BROWSER_TAG = "sony-cinema-pro-project-browser";
+    private static final String VIDEO_CODEC_LABEL = "H.264";
 
     private TextureView preview;
+    private float pinchZoomRatio = 1f;
+    private boolean pinchGestureActive;
+    private volatile boolean previewFrameReceived;
     private FrameLayout surfaceContainer;
     private View viewFinderOverlay;
     private TouchAutoFocusView touchFocusView;
@@ -270,6 +275,7 @@ public final class MainActivity extends Activity {
         if (memoryView != null) memoryView.updateAvailableSpace();
         if (clipBillboardView != null) clipBillboardView.refreshClips();
         if (hdrValueText != null) hdrValueText.setText("SDR");
+        if (formatValueText != null) formatValueText.setText(VIDEO_CODEC_LABEL);
         if (projectNameView != null) {
             projectNameView.setText(getProjectName());
             projectNameView.setOnClickListener(v -> editProjectName());
@@ -286,6 +292,7 @@ public final class MainActivity extends Activity {
 
         previewController = new Camera2PreviewController(this);
         previewController.setExposureListener(this::updateMeteredManualMeter);
+        configurePinchZoomInput();
         videoRecorder = new Camera2VideoRecorder(this);
         preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
@@ -296,7 +303,9 @@ public final class MainActivity extends Activity {
                 updatePreviewViewport();
             }
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) { return true; }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {}
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+                previewFrameReceived = true;
+            }
         });
 
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -335,11 +344,68 @@ public final class MainActivity extends Activity {
         int current = 0;
         for (int i = 0; i < discovered.size(); i++) {
             CameraController.LensCandidate candidate = discovered.get(i);
-            labels.add("ID " + candidate.id);
+            String label = candidate.displayLabel();
+            int duplicates = 0;
+            for (CameraController.LensCandidate other : discovered) {
+                if (label.equals(other.displayLabel())) duplicates++;
+            }
+            labels.add(duplicates > 1 ? label + " (ID " + candidate.id + ")" : label);
             if (selected != null && selected.id.equals(candidate.id)) current = i;
         }
         SonySettingDialog.show(this, "LENS", labels, current,
                 index -> selectLens(discovered.get(index)));
+    }
+
+    private void showLensDetails() {
+        if (selected == null) return;
+        CameraController.LensCandidate lens = selected;
+        String focal = lens.focalLengthMm > 0f
+                ? String.format(Locale.US, "%.2f mm", lens.focalLengthMm) : "Not reported";
+        String equivalent = lens.equivalentFocalLengthMm > 0
+                ? lens.equivalentFocalLengthMm + " mm equivalent" : "Not available";
+        String sensor = lens.sensorWidthMm > 0f && lens.sensorHeightMm > 0f
+                ? String.format(Locale.US, "%.2f × %.2f mm",
+                        lens.sensorWidthMm, lens.sensorHeightMm) : "Not reported";
+        String focus = lens.minimumFocusDistance > 0f
+                ? String.format(Locale.US, "%.2f diopters", lens.minimumFocusDistance)
+                : "Fixed / not reported";
+        StringBuilder details = new StringBuilder()
+                .append("Camera ID: ").append(lens.id)
+                .append("\nFacing: ").append(lens.facingLabel())
+                .append("\nLens: ").append(focal)
+                .append("\n35 mm equivalent: ").append(equivalent)
+                .append("\nSensor: ").append(sensor)
+                .append("\nHardware level: ").append(lens.hardwareLevelLabel())
+                .append("\nMinimum focus distance: ").append(focus)
+                .append(String.format(Locale.US, "\nMaximum digital zoom: %.2f×",
+                        lens.maxDigitalZoom))
+                .append("\nRepresentative video stream: ")
+                .append(lens.width).append(" × ").append(lens.height);
+        if (capabilities != null) {
+            if (capabilities.sensitivityRange != null) {
+                details.append("\nISO range: ").append(capabilities.sensitivityRange);
+            }
+            if (capabilities.exposureTimeRange != null) {
+                details.append("\nExposure range: ")
+                        .append(capabilities.exposureTimeRange.getLower() / 1_000_000L)
+                        .append("–")
+                        .append(capabilities.exposureTimeRange.getUpper() / 1_000_000L)
+                        .append(" ms");
+            }
+            details.append("\nManual sensor: ")
+                    .append(capabilities.manualSensor ? "Yes" : "No")
+                    .append("\nVideo stabilization: ")
+                    .append(capabilities.videoStabilization ? "Yes" : "No");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(lens.displayLabel() + " · Camera2")
+                .setMessage(details.toString())
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    boolean hasReceivedPreviewFrame() {
+        return previewFrameReceived;
     }
 
     private void selectLens(CameraController.LensCandidate lens) {
@@ -355,10 +421,7 @@ public final class MainActivity extends Activity {
             configureZoomControl();
             populateSettingTiles(capabilities);
             updateProjectTileValues();
-            if (formatValueText != null) {
-                formatValueText.setText(selectedPreviewSize == null
-                        ? "—" : formatResolution(selectedPreviewSize));
-            }
+            if (formatValueText != null) formatValueText.setText(VIDEO_CODEC_LABEL);
             startSelectedPreview();
         } catch (Exception e) {
             Log.e(TAG, "Could not inspect selected camera " + lens.id, e);
@@ -375,9 +438,48 @@ public final class MainActivity extends Activity {
         float max = Math.max(min, capabilities.maxZoomRatio);
         zoom.setRange(min, max);
         zoom.setZoomRatio(1f);
-        boolean usable = max > min + 0.01f;
-        zoom.setVisibility(usable ? View.VISIBLE : View.GONE);
+        pinchZoomRatio = 1f;
+        // Sony's default viewfinder is clean. Zoom remains available through
+        // a two-finger pinch instead of permanently covering the live image.
+        zoom.setVisibility(View.GONE);
         zoom.setOnZoomChangedListener(ratio -> previewController.setZoomRatio(ratio));
+    }
+
+    private void configurePinchZoomInput() {
+        if (touchFocusView == null) return;
+        ScaleGestureDetector detector = new ScaleGestureDetector(this,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override public boolean onScaleBegin(ScaleGestureDetector gesture) {
+                        return capabilities != null && capabilities.maxZoomRatio > 1.01f;
+                    }
+
+                    @Override public boolean onScale(ScaleGestureDetector gesture) {
+                        if (capabilities == null || previewController == null) return false;
+                        float minimum = Math.max(1f, capabilities.minZoomRatio);
+                        float maximum = Math.max(minimum, capabilities.maxZoomRatio);
+                        pinchZoomRatio = Math.max(minimum, Math.min(maximum,
+                                pinchZoomRatio * gesture.getScaleFactor()));
+                        if (finderOverlayViews != null
+                                && finderOverlayViews.zoom instanceof ZoomView) {
+                            ((ZoomView) finderOverlayViews.zoom).setZoomRatio(pinchZoomRatio);
+                        }
+                        previewController.setZoomRatio(pinchZoomRatio);
+                        return true;
+                    }
+                });
+        touchFocusView.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (event.getPointerCount() > 1) pinchGestureActive = true;
+            if (pinchGestureActive) {
+                detector.onTouchEvent(event);
+                if (action == android.view.MotionEvent.ACTION_UP
+                        || action == android.view.MotionEvent.ACTION_CANCEL) {
+                    pinchGestureActive = false;
+                }
+                return true;
+            }
+            return false;
+        });
     }
 
     private void resetPerLensSettings() {
@@ -478,8 +580,12 @@ public final class MainActivity extends Activity {
         resolutionTile = controlRoot.findViewById(R.id.resolution_view);
         fpsTile = controlRoot.findViewById(R.id.fps_view);
 
-        lensTile.setValue(selected == null ? "—" : "ID " + selected.id);
+        lensTile.setValue(selected == null ? "—" : selected.displayLabel());
         lensTile.setOnClickListener(v -> showLensPicker());
+        lensTile.setOnLongClickListener(v -> {
+            showLensDetails();
+            return true;
+        });
 
         boolean hasLookModes = caps != null && caps.tonemapModes.length > 0;
         lookTile.setValue(hasLookModes ? "STANDARD" : "—");
@@ -552,7 +658,9 @@ public final class MainActivity extends Activity {
             captureFpsTile.setValue(selectedHighSpeedOption == null ? "—"
                     : selectedHighSpeedOption.fpsRange.getUpper() + " FPS");
         }
-        if (lensTile != null && selected != null) lensTile.setValue("ID " + selected.id);
+        if (lensTile != null && selected != null) {
+            lensTile.setValue(selected.displayLabel());
+        }
         updatePreviewViewport();
     }
 
@@ -1524,6 +1632,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startSelectedPreview() {
+        previewFrameReceived = false;
         actualPreviewStreamSize = null;
         updatePreviewViewport();
         if (selected == null || preview == null || !preview.isAvailable()) return;

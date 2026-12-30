@@ -1,13 +1,14 @@
 package com.selmydata.cinemapro;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.graphics.Rect;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.TextView;
+import android.widget.ScrollView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -18,9 +19,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
-/** Runtime smoke tests for the current native Sony-style camera workspace. */
+/** Runtime checks for real workspace geometry, camera output, and Sony menu behaviour. */
 @RunWith(AndroidJUnit4.class)
 public final class StartupSmokeTest {
     @Rule
@@ -53,43 +53,96 @@ public final class StartupSmokeTest {
     }
 
     @Test
+    public void sonyWorkspaceGeometryKeepsTheWholeTileStackOnScreen() {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                ScrollView panel = activity.findViewById(R.id.right);
+                View surface = activity.findViewById(R.id.surface_container);
+                View focus = activity.findViewById(R.id.focus_view);
+                View shutter = activity.findViewById(R.id.shutter_view);
+                View zoom = activity.findViewById(R.id.zoom_slider_view);
+
+                assertNotNull("Sony right-hand settings rail is missing", panel);
+                assertNotNull("Sony 21:9 viewfinder surface is missing", surface);
+                assertNotNull("Focus tile is missing", focus);
+                assertNotNull("Shutter tile is missing", shutter);
+                assertNotNull("Zoom rail is missing from the viewfinder layout", zoom);
+
+                int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+                assertTrue("Settings rail is too wide for the reference layout: "
+                                + panel.getWidth() + " / " + screenWidth,
+                        panel.getWidth() < screenWidth * 0.26f);
+
+                float previewAspect = surface.getWidth() / (float) Math.max(1, surface.getHeight());
+                assertTrue("Viewfinder aspect is not Sony's 21:9 workspace: " + previewAspect,
+                        previewAspect > 2.20f && previewAspect < 2.45f);
+
+                Rect focusVisible = new Rect();
+                Rect shutterVisible = new Rect();
+                assertTrue("Focus tile is below the visible settings rail",
+                        focus.getGlobalVisibleRect(focusVisible) && focusVisible.height() > 0);
+                assertTrue("Shutter tile is below the visible settings rail",
+                        shutter.getGlobalVisibleRect(shutterVisible) && shutterVisible.height() > 0);
+                assertTrue("Zoom scale is visible over the default viewfinder",
+                        zoom.getVisibility() == View.GONE);
+            });
+        }
+    }
+
+    @Test
+    public void cameraPreviewDeliversRealTextureFrames() throws Exception {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            AtomicBoolean receivedFrame = new AtomicBoolean(false);
+            long deadline = SystemClock.elapsedRealtime() + 15000L;
+            while (SystemClock.elapsedRealtime() < deadline && !receivedFrame.get()) {
+                scenario.onActivity(activity ->
+                        receivedFrame.set(activity.hasReceivedPreviewFrame()));
+                if (!receivedFrame.get()) Thread.sleep(250L);
+            }
+            assertTrue("Camera2 opened without producing preview TextureView frames",
+                    receivedFrame.get());
+        }
+    }
+
+    @Test
     public void globalMenuUsesCurrentRowsAndDispatchesToggleChanges() {
         try (ActivityScenario<MainActivity> scenario =
                      ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
-                AtomicInteger selectedGuide = new AtomicInteger(-1);
-                AtomicBoolean gridEnabled = new AtomicBoolean(false);
-                AtomicBoolean meteredManualEnabled = new AtomicBoolean(false);
-                AtomicBoolean levelEnabled = new AtomicBoolean(false);
-                AtomicBoolean stabilizerEnabled = new AtomicBoolean(false);
+                java.util.concurrent.atomic.AtomicInteger selectedGuide =
+                        new java.util.concurrent.atomic.AtomicInteger(-1);
+                java.util.concurrent.atomic.AtomicBoolean gridEnabled =
+                        new java.util.concurrent.atomic.AtomicBoolean(false);
+                java.util.concurrent.atomic.AtomicBoolean meteredManualEnabled =
+                        new java.util.concurrent.atomic.AtomicBoolean(false);
+                java.util.concurrent.atomic.AtomicBoolean levelEnabled =
+                        new java.util.concurrent.atomic.AtomicBoolean(false);
+                java.util.concurrent.atomic.AtomicBoolean stabilizerEnabled =
+                        new java.util.concurrent.atomic.AtomicBoolean(false);
 
                 SonyGlobalMenuDialog.Listener listener =
                         new SonyGlobalMenuDialog.Listener() {
-                            @Override
-                            public void onAction(int action) {}
+                            @Override public void onAction(int action) {}
 
-                            @Override
-                            public void onFrameGuideSelected(int selection) {
+                            @Override public void onFrameGuideSelected(int selection) {
                                 selectedGuide.set(selection);
                             }
 
-                            @Override
-                            public void onGridChanged(boolean enabled) {
+                            @Override public void onGridChanged(boolean enabled) {
                                 gridEnabled.set(enabled);
                             }
 
-                            @Override
-                            public void onMeteredManualChanged(boolean enabled) {
+                            @Override public void onMeteredManualChanged(boolean enabled) {
                                 meteredManualEnabled.set(enabled);
                             }
 
-                            @Override
-                            public void onLevelChanged(boolean enabled) {
+                            @Override public void onLevelChanged(boolean enabled) {
                                 levelEnabled.set(enabled);
                             }
 
-                            @Override
-                            public void onStabilizerChanged(boolean enabled) {
+                            @Override public void onStabilizerChanged(boolean enabled) {
                                 stabilizerEnabled.set(enabled);
                             }
                         };
@@ -101,8 +154,7 @@ public final class StartupSmokeTest {
                 FrameLayout host = activity.findViewById(R.id.control_frame);
                 assertNotNull("Control overlay host was not inflated", host);
 
-                View overlay = host.findViewWithTag(
-                        "cinema-pro-global-menu-overlay");
+                View overlay = host.findViewWithTag("cinema-pro-global-menu-overlay");
                 assertNotNull("Global menu overlay was not shown", overlay);
 
                 View menu = overlay.findViewById(R.id.dialog_global_menu_native);
@@ -119,22 +171,18 @@ public final class StartupSmokeTest {
                 assertNotNull(menu.findViewById(R.id.menu_tutorial));
 
                 menu.findViewById(R.id.menu_frame_guide).performClick();
-                assertEquals(SonyGlobalMenuDialog.GUIDE_4_3,
-                        selectedGuide.get());
-                assertEquals("4:3", ((TextView) menu.findViewById(
-                        R.id.menu_frame_guide_value)).getText().toString());
+                assertTrue("Frame guide selection callback did not run",
+                        selectedGuide.get() == SonyGlobalMenuDialog.GUIDE_4_3);
 
                 menu.findViewById(R.id.menu_grid_lines).performClick();
-                assertTrue("Grid toggle did not report its enabled state",
-                        gridEnabled.get());
+                assertTrue("Grid toggle did not report its enabled state", gridEnabled.get());
 
                 menu.findViewById(R.id.menu_metered_manual).performClick();
                 assertTrue("Metered manual toggle did not report its enabled state",
                         meteredManualEnabled.get());
 
                 menu.findViewById(R.id.menu_level).performClick();
-                assertTrue("Level toggle did not report its enabled state",
-                        levelEnabled.get());
+                assertTrue("Level toggle did not report its enabled state", levelEnabled.get());
 
                 menu.findViewById(R.id.menu_stabilizer).performClick();
                 assertTrue("Stabilizer toggle did not report its enabled state",

@@ -150,7 +150,7 @@ jobs:
             -noaudio \
             -no-boot-anim \
             -accel on \
-            -camera-back emulated \
+            -camera-back virtualscene \
             -camera-front emulated \
             > "$EMULATOR_LOG" 2>&1 < /dev/null &
           echo "$!" > "$EMULATOR_PID_FILE"
@@ -205,7 +205,7 @@ jobs:
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm path com.selmydata.cinemapro | grep -F "package:"
 
           timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1536x691
-          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 320
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 240
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system accelerometer_rotation 0
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system user_rotation 1
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm grant com.selmydata.cinemapro android.permission.CAMERA || true
@@ -221,7 +221,8 @@ jobs:
             exit 1
           fi
 
-          sleep 8
+          # Let Camera2 negotiate its stream and deliver real TextureView frames.
+          sleep 12
           RESUMED_ACTIVITY="$(timeout 15s adb -s "$ANDROID_SERIAL" shell dumpsys activity activities | grep -m 1 'mResumedActivity' || true)"
           echo "Resumed activity: $RESUMED_ACTIVITY"
           if [[ "$RESUMED_ACTIVITY" != *"com.selmydata.cinemapro/.MainActivity"* \

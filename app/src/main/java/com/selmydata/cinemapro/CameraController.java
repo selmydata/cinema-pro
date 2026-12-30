@@ -8,6 +8,7 @@ import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.MediaCodec;
 import android.media.MediaRecorder;
 import android.util.Size;
+import android.util.SizeF;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,13 +36,80 @@ public final class CameraController {
         public final boolean physical;
         public final int width;
         public final int height;
+        public final int facing;
+        public final int hardwareLevel;
+        public final float focalLengthMm;
+        public final int equivalentFocalLengthMm;
+        public final float sensorWidthMm;
+        public final float sensorHeightMm;
+        public final float minimumFocusDistance;
+        public final float maxDigitalZoom;
 
-        LensCandidate(String id, Size size) {
+        LensCandidate(String id, Size size, CameraCharacteristics characteristics) {
             this.id = id;
             this.parentId = id;
             this.physical = false;
             this.width = size == null ? 0 : size.getWidth();
             this.height = size == null ? 0 : size.getHeight();
+
+            Integer cameraFacing = characteristics.get(CameraCharacteristics.LENS_FACING);
+            Integer cameraLevel = characteristics.get(
+                    CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL);
+            this.facing = cameraFacing == null ? -1 : cameraFacing;
+            this.hardwareLevel = cameraLevel == null ? -1 : cameraLevel;
+
+            float[] focalLengths = characteristics.get(
+                    CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+            this.focalLengthMm = focalLengths == null || focalLengths.length == 0
+                    ? 0f : focalLengths[0];
+
+            SizeF physicalSize = characteristics.get(
+                    CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+            this.sensorWidthMm = physicalSize == null ? 0f : physicalSize.getWidth();
+            this.sensorHeightMm = physicalSize == null ? 0f : physicalSize.getHeight();
+
+            float sensorDiagonal = (float) Math.hypot(sensorWidthMm, sensorHeightMm);
+            this.equivalentFocalLengthMm = focalLengthMm > 0f && sensorDiagonal > 0f
+                    ? Math.round(focalLengthMm * 43.2666f / sensorDiagonal) : 0;
+
+            Float minimumFocus = characteristics.get(
+                    CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+            Float zoom = characteristics.get(
+                    CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
+            this.minimumFocusDistance = minimumFocus == null ? 0f : minimumFocus;
+            this.maxDigitalZoom = zoom == null ? 1f : Math.max(1f, zoom);
+        }
+
+        public String displayLabel() {
+            if (equivalentFocalLengthMm > 0) return equivalentFocalLengthMm + "mm";
+            if (facing == CameraCharacteristics.LENS_FACING_BACK) return "Main";
+            if (facing == CameraCharacteristics.LENS_FACING_FRONT) return "Front";
+            if (facing == CameraCharacteristics.LENS_FACING_EXTERNAL) return "External";
+            return "Camera";
+        }
+
+        public String facingLabel() {
+            if (facing == CameraCharacteristics.LENS_FACING_BACK) return "Back";
+            if (facing == CameraCharacteristics.LENS_FACING_FRONT) return "Front";
+            if (facing == CameraCharacteristics.LENS_FACING_EXTERNAL) return "External";
+            return "Unknown";
+        }
+
+        public String hardwareLevelLabel() {
+            switch (hardwareLevel) {
+                case CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY:
+                    return "LEGACY";
+                case CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED:
+                    return "LIMITED";
+                case CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL:
+                    return "FULL";
+                case CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3:
+                    return "LEVEL_3";
+                case CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL:
+                    return "EXTERNAL";
+                default:
+                    return "Unknown";
+            }
         }
 
         String routeLabel() {
@@ -110,7 +178,8 @@ public final class CameraController {
         StreamConfigurationMap streams = characteristics.get(
                 CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Size[] sizes = videoOutputSizes(streams);
-        return new LensCandidate(cameraId, chooseRepresentativeVideoSize(sizes));
+        return new LensCandidate(cameraId, chooseRepresentativeVideoSize(sizes),
+                characteristics);
     }
 
     private static Size[] videoOutputSizes(StreamConfigurationMap streams) {
