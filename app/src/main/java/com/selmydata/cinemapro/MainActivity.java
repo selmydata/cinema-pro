@@ -1422,8 +1422,10 @@ public final class MainActivity extends Activity {
         applyPreviewEndMargin(surfaceContainer, endMargin);
         applyPreviewEndMargin(viewFinderOverlay, endMargin);
 
-        setControlVisibility(R.id.right, active ? View.GONE : View.VISIBLE);
-        setControlVisibility(R.id.button_layout, active ? View.GONE : View.VISIBLE);
+        // Keep the Sony right-hand column's width; recording blanks its content,
+        // it does not collapse the column into the preview.
+        setControlVisibility(R.id.right, active ? View.INVISIBLE : View.VISIBLE);
+        setControlVisibility(R.id.button_layout, active ? View.INVISIBLE : View.VISIBLE);
         setControlVisibility(R.id.grab, active ? View.GONE : View.VISIBLE);
         if (clipBillboardView != null) {
             clipBillboardView.setVisibility(active ? View.GONE : View.VISIBLE);
@@ -1597,6 +1599,16 @@ public final class MainActivity extends Activity {
         } else if (requestCode == RECORD_PERMISSION) {
             toast("Microphone permission is required for video recording");
         }
+    }
+
+    @Override public void onBackPressed() {
+        View content = findViewById(android.R.id.content);
+        View browser = content == null ? null : content.findViewWithTag(PROJECT_BROWSER_TAG);
+        if (browser != null) {
+            closeProjectBrowser(browser);
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override protected void onResume() {
