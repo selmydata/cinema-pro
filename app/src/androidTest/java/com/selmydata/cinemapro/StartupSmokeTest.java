@@ -161,11 +161,13 @@ public final class StartupSmokeTest {
                             @Override public void onStabilizerChanged(boolean enabled) {
                                 stabilizerEnabled.set(enabled);
                             }
+
+                            @Override public void onWindFilterChanged(boolean enabled) {}
                         };
 
                 SonyGlobalMenuDialog.show(activity,
                         SonyGlobalMenuDialog.GUIDE_16_9,
-                        false, false, false, false, listener);
+                        false, false, false, false, false, listener);
 
                 FrameLayout host = activity.findViewById(R.id.control_frame);
                 assertNotNull("Control overlay host was not inflated", host);
