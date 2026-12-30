@@ -1466,13 +1466,16 @@ public final class MainActivity extends Activity {
     }
 
     private void updateMeteredManualMeter(long exposureTimeNs, int sensitivity) {
-        if (!meteredManualEnabled || meteredManualView == null || exposureTimeNs <= 0
-                || sensitivity <= 0) return;
+        if (exposureTimeNs <= 0 || sensitivity <= 0) return;
         if (!manualExposureActive) {
+            // Preserve the latest auto-meter baseline even while the overlay is hidden.
             autoExposureProduct = (double) exposureTimeNs * sensitivity;
-            meteredManualView.setProgress(50);
+            if (meteredManualEnabled && meteredManualView != null) {
+                meteredManualView.setProgress(50);
+            }
             return;
         }
+        if (!meteredManualEnabled || meteredManualView == null) return;
         if (autoExposureProduct <= 0d) {
             meteredManualView.setProgress(50);
             return;
