@@ -204,7 +204,7 @@ public final class StartupSmokeTest {
                 } catch (Exception e) {
                     throw new AssertionError("Recorded MP4 could not be decoded", e);
                 } finally {
-                    try { retriever.release(); } catch (RuntimeException ignored) {}
+                    try { retriever.release(); } catch (java.io.IOException | RuntimeException ignored) {}
                 }
             });
         }
