@@ -1758,6 +1758,9 @@ public final class MainActivity extends Activity {
             @Override public void onAudioLevel(float normalized) {
                 if (audioLevelWidget != null) audioLevelWidget.setAudioLevel(normalized);
             }
+            @Override public void onAudioProcessingWarning(String message) {
+                toast(message);
+            }
             @Override public void onError(String message) {
                 recordingStarting = false;
                 recording = false;
