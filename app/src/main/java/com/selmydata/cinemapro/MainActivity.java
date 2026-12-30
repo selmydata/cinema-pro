@@ -12,6 +12,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaScannerConnection;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.graphics.Rect;
 import android.graphics.Matrix;
@@ -19,6 +21,7 @@ import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CaptureRequest;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -175,6 +178,7 @@ public final class MainActivity extends Activity {
     private boolean gridEnabled;
     private boolean displayOverlaysVisible = true;
     private boolean windFilterEnabled;
+    private int selectedAudioInputDeviceId = -1;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -258,12 +262,13 @@ public final class MainActivity extends Activity {
                 .getBoolean("grid_enabled", false);
         windFilterEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("wind_filter_enabled", false);
+        selectedAudioInputDeviceId = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getInt("audio_input_device_id", -1);
         if (finderOverlayViews != null && finderOverlayViews.grid != null) {
             finderOverlayViews.grid.setVisibility(gridEnabled ? View.VISIBLE : View.INVISIBLE);
         }
         spiritLevelView = controlRoot.findViewById(R.id.spirit_level);
         if (spiritLevelView != null) spiritLevelView.setVisibility(levelEnabled ? View.VISIBLE : View.GONE);
-        if (audioLevelWidget != null) audioLevelWidget.setOnClickListener(v -> showAudioSettings());
         if (meteredManualView != null) {
             meteredManualView.setVisibility(meteredManualEnabled && displayOverlaysVisible
                     ? View.VISIBLE : View.GONE);
@@ -271,6 +276,7 @@ public final class MainActivity extends Activity {
         projectNameView = controlRoot.findViewById(R.id.project_name);
         clipValueView = controlRoot.findViewById(R.id.clip_value);
         audioLevelWidget = controlRoot.findViewById(R.id.audio_level_widget);
+        if (audioLevelWidget != null) audioLevelWidget.setOnClickListener(v -> showAudioSettings());
         batteryTextView = controlRoot.findViewById(R.id.batt_value);
         memoryView = controlRoot.findViewById(R.id.memory_value);
         clipBillboardView = controlRoot.findViewById(R.id.view_clip_billboard);
@@ -1144,19 +1150,70 @@ public final class MainActivity extends Activity {
     }
 
     private void showAudioSettings() {
+        AudioManager audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        List<AudioDeviceInfo> inputDevices = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioManager != null) {
+            for (AudioDeviceInfo device : audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                inputDevices.add(device);
+            }
+        }
+        List<String> labels = new ArrayList<>();
+        List<Integer> audioIds = new ArrayList<>();
+        labels.add("System default microphone");
+        audioIds.add(-1);
+        for (AudioDeviceInfo device : inputDevices) {
+            String product = device.getProductName() == null
+                    ? "" : device.getProductName().toString().trim();
+            String type = audioDeviceTypeName(device);
+            labels.add(product.isEmpty() ? type : type + " · " + product);
+            audioIds.add(device.getId());
+        }
+        int current = audioIds.indexOf(selectedAudioInputDeviceId);
+        if (current < 0) current = 0;
         new AlertDialog.Builder(this)
                 .setTitle("Audio settings")
-                .setMessage("Noise reduction uses Android's NoiseSuppressor when the device provides it. "
-                        + "It is a generic noise-reduction effect, not Sony's proprietary wind filter, "
-                        + "and applies to the next recording.")
-                .setMultiChoiceItems(new CharSequence[]{"Enable noise reduction"},
-                        new boolean[]{windFilterEnabled}, (dialog, which, checked) -> {
-                            windFilterEnabled = checked;
+                .setMessage(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                        ? "Select the microphone used for the next recording. Noise reduction uses "
+                                + "Android's NoiseSuppressor when available; it is a generic platform "
+                                + "effect, not Sony's proprietary wind filter."
+                        : "This Android version does not support selecting an individual audio input. "
+                                + "Noise reduction uses Android's NoiseSuppressor when available.")
+                .setSingleChoiceItems(labels.toArray(new String[0]), current,
+                        (dialog, which) -> {
+                            selectedAudioInputDeviceId = audioIds.get(which);
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                                    .putBoolean("wind_filter_enabled", checked).apply();
+                                    .putInt("audio_input_device_id", selectedAudioInputDeviceId)
+                                    .apply();
+                            dialog.dismiss();
+                            toast(selectedAudioInputDeviceId < 0
+                                    ? "Using system-default microphone"
+                                    : "Microphone selected for the next recording");
                         })
-                .setPositiveButton("Done", null)
+                .setNeutralButton(windFilterEnabled
+                                ? "Noise reduction: On" : "Noise reduction: Off",
+                        (dialog, which) -> {
+                            windFilterEnabled = !windFilterEnabled;
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                    .putBoolean("wind_filter_enabled", windFilterEnabled).apply();
+                            toast(windFilterEnabled
+                                    ? "Noise reduction enabled for next recording"
+                                    : "Noise reduction disabled");
+                        })
+                .setNegativeButton("Close", null)
                 .show();
+    }
+
+    private String audioDeviceTypeName(AudioDeviceInfo device) {
+        switch (device.getType()) {
+            case AudioDeviceInfo.TYPE_BUILTIN_MIC: return "Built-in microphone";
+            case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "Wired headset";
+            case AudioDeviceInfo.TYPE_USB_DEVICE:
+            case AudioDeviceInfo.TYPE_USB_HEADSET:
+                return "USB microphone";
+            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO: return "Bluetooth headset";
+            case AudioDeviceInfo.TYPE_TELEPHONY: return "Telephony input";
+            default: return "Audio input";
+        }
     }
 
     private void applyFrameGuideSelection(int selection) {
@@ -1452,27 +1509,11 @@ public final class MainActivity extends Activity {
     }
 
     private void showCinemaLibrary() {
-        File movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
-        File folder = movies == null ? new File(getFilesDir(), "Movies/CinemaPro")
-                : new File(movies, "CinemaPro");
-        File[] clips = folder.listFiles((dir, name) ->
-                name != null && name.toLowerCase(Locale.US).endsWith(".mp4"));
-        if (clips == null || clips.length == 0) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Cinema Library")
-                    .setMessage("No recorded clips are available yet.")
-                    .setPositiveButton("OK", null)
-                    .show();
-            return;
+        if (clipBillboardView != null) {
+            clipBillboardView.openAllFiles();
+        } else {
+            toast("Cinema reel is unavailable");
         }
-        Arrays.sort(clips, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-        String[] labels = new String[clips.length];
-        for (int i = 0; i < clips.length; i++) labels[i] = clips[i].getName();
-        new AlertDialog.Builder(this)
-                .setTitle("Cinema Library")
-                .setItems(labels, (dialog, which) -> openCinemaClip(clips[which]))
-                .setNegativeButton("Close", null)
-                .show();
     }
 
     private void openCinemaClip(File file) {
@@ -1603,7 +1644,7 @@ public final class MainActivity extends Activity {
         boolean highSpeed = selectedHighSpeedOption != null;
         previewController.stopPreview(() -> videoRecorder.start(selected, preview,
                 recordingSize, recordingFps, highSpeed, windFilterEnabled,
-                new Camera2VideoRecorder.Listener() {
+                selectedAudioInputDeviceId, new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recordingStarting = false;
                 recording = true;
