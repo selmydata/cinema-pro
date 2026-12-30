@@ -4,11 +4,16 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.graphics.Bitmap;
+import android.os.Environment;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
+import com.sonymobile.cinemapro.view.widget.ClipBillboardView;
+import java.io.File;
+import java.io.FileOutputStream;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -123,6 +128,55 @@ public final class StartupSmokeTest {
     }
 
     @Test
+    public void dispHidesAndRestoresTheSonyViewfinderOverlays() {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                View display = activity.findViewById(R.id.disp);
+                assertNotNull("Sony DISP control is missing", display);
+                assertTrue("Display overlays should start enabled",
+                        activity.areDisplayOverlaysVisible());
+                display.performClick();
+                assertTrue("DISP did not hide the viewfinder overlays",
+                        !activity.areDisplayOverlaysVisible());
+                display.performClick();
+                assertTrue("DISP did not restore the viewfinder overlays",
+                        activity.areDisplayOverlaysVisible());
+            });
+        }
+    }
+
+    @Test
+    public void clipStripIndexesGrabbedStillImages() throws Exception {
+        try (ActivityScenario<MainActivity> scenario =
+                     ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                ClipBillboardView billboard = activity.findViewById(R.id.view_clip_billboard);
+                assertNotNull("Clip reel is missing", billboard);
+                File pictures = activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                File folder = new File(pictures, "CinemaPro");
+                assertTrue("Could not create still test directory", folder.exists() || folder.mkdirs());
+                File sample = new File(folder, "CinemaPro-instrumentation-still.jpg");
+                try (FileOutputStream output = new FileOutputStream(sample)) {
+                    Bitmap bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888);
+                    bitmap.eraseColor(0xFF708090);
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output);
+                    bitmap.recycle();
+                } catch (Exception e) {
+                    throw new AssertionError("Could not create test still", e);
+                }
+                billboard.refreshClips();
+                View thumbnails = billboard.findViewById(R.id.thumbnail_container);
+                assertNotNull("Thumbnail strip is missing", thumbnails);
+                assertTrue("Grabbed still images are not indexed by the reel",
+                        ((android.view.ViewGroup) thumbnails).getChildCount() > 0);
+                sample.delete();
+                billboard.refreshClips();
+            });
+        }
+    }
+
+    @Test
     public void globalMenuUsesCurrentRowsAndDispatchesToggleChanges() {
         try (ActivityScenario<MainActivity> scenario =
                      ActivityScenario.launch(MainActivity.class)) {
@@ -136,6 +190,8 @@ public final class StartupSmokeTest {
                 java.util.concurrent.atomic.AtomicBoolean levelEnabled =
                         new java.util.concurrent.atomic.AtomicBoolean(false);
                 java.util.concurrent.atomic.AtomicBoolean stabilizerEnabled =
+                        new java.util.concurrent.atomic.AtomicBoolean(false);
+                java.util.concurrent.atomic.AtomicBoolean windFilterEnabled =
                         new java.util.concurrent.atomic.AtomicBoolean(false);
 
                 SonyGlobalMenuDialog.Listener listener =
@@ -162,7 +218,9 @@ public final class StartupSmokeTest {
                                 stabilizerEnabled.set(enabled);
                             }
 
-                            @Override public void onWindFilterChanged(boolean enabled) {}
+                            @Override public void onWindFilterChanged(boolean enabled) {
+                                windFilterEnabled.set(enabled);
+                            }
                         };
 
                 SonyGlobalMenuDialog.show(activity,
@@ -205,6 +263,13 @@ public final class StartupSmokeTest {
                 menu.findViewById(R.id.menu_stabilizer).performClick();
                 assertTrue("Stabilizer toggle did not report its enabled state",
                         stabilizerEnabled.get());
+
+                menu.findViewById(R.id.menu_wind_filter).performClick();
+                assertTrue("Wind/noise-reduction toggle did not report its enabled state",
+                        windFilterEnabled.get());
+                assertTrue("Wind/noise-reduction row did not display its state",
+                        "On".contentEquals(((android.widget.TextView) menu.findViewById(
+                                R.id.menu_wind_filter_value)).getText()));
             });
         }
     }
