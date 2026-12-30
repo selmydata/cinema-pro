@@ -1645,7 +1645,13 @@ public final class MainActivity extends Activity {
         File folder = new File(base, safeProjectFolderName(getProjectName()));
         File[] clips = folder.listFiles((dir, name) -> name != null
                 && name.toLowerCase(Locale.US).endsWith(".mp4"));
-        return clips == null ? 0 : clips.length;
+        int count = clips == null ? 0 : clips.length;
+        if ("Cinema_Pro".equals(safeProjectFolderName(getProjectName()))) {
+            File[] legacy = base.listFiles((dir, name) -> name != null
+                    && name.toLowerCase(Locale.US).endsWith(".mp4"));
+            if (legacy != null) count += legacy.length;
+        }
+        return count;
     }
 
     private void updateClipCounter() {
