@@ -193,7 +193,6 @@ public final class MainActivity extends Activity {
                 viewFinder.findViewById(R.id.grid_line_view),
                 viewFinder.findViewById(R.id.histogram_view),
                 viewFinder.findViewById(R.id.zoom_slider_view));
-        applyFrameGuideSelection(selectedFrameGuideIndex);
         surfaceContainer.addOnLayoutChangeListener((v, left, top, right, bottom,
                                                     oldLeft, oldTop, oldRight, oldBottom) ->
                 updatePreviewViewport());
@@ -208,6 +207,7 @@ public final class MainActivity extends Activity {
 
         selectedFrameGuideIndex = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getInt("frame_guide_index", SonyGlobalMenuDialog.GUIDE_OFF);
+        applyFrameGuideSelection(selectedFrameGuideIndex);
         projectNameView = controlRoot.findViewById(R.id.project_name);
         clipValueView = controlRoot.findViewById(R.id.clip_value);
         audioLevelWidget = controlRoot.findViewById(R.id.audio_level_widget);
