@@ -311,6 +311,16 @@ jobs:
               fi
             fi
             echo "Screenshot attempt $attempt was incomplete; retrying."
+            if [[ -s "$SCREENSHOT" ]]; then
+              cp "$SCREENSHOT" "$GITHUB_WORKSPACE/cinema-pro-ui-attempt.png" || true
+              echo "Retained failed screenshot candidate for inspection."
+              file "$SCREENSHOT" || true
+              wc -c "$SCREENSHOT" || true
+              sha256sum "$SCREENSHOT" || true
+              od -An -tx1 -N32 "$SCREENSHOT" || true
+            else
+              echo "No screenshot file was produced by screencap/pull."
+            fi
             rm -f "$SCREENSHOT"
             sleep 2
           done
@@ -388,6 +398,7 @@ jobs:
             app/build/reports/androidTests/connected/**
             app/build/outputs/androidTest-results/connected/**
             cinema-pro-ui.png
+            cinema-pro-ui-attempt.png
             ${{ runner.temp }}/cinema-pro-emulator-diagnostics/**
           if-no-files-found: warn
           retention-days: 14
