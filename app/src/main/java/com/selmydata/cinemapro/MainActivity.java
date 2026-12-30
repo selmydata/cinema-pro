@@ -288,14 +288,17 @@ public final class MainActivity extends Activity {
                     new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
         }
         if (memoryView != null) memoryView.updateAvailableSpace();
-        if (clipBillboardView != null) clipBillboardView.refreshClips();
+        if (clipBillboardView != null) {
+            clipBillboardView.setProjectName(getProjectName());
+            clipBillboardView.refreshClips();
+        }
         if (hdrValueText != null) hdrValueText.setText("SDR");
         if (formatValueText != null) formatValueText.setText(VIDEO_CODEC_LABEL);
         if (projectNameView != null) {
             projectNameView.setText(getProjectName());
             projectNameView.setOnClickListener(v -> editProjectName());
         }
-        if (clipValueView != null) clipValueView.setText("01");
+        updateClipCounter();
 
         bindProjectTiles();
         recordButton = recordControl.findViewById(R.id.button_video_rec);
@@ -1414,7 +1417,8 @@ public final class MainActivity extends Activity {
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putString(PREF_PROJECT_NAME, name).apply();
                         if (projectNameView != null) projectNameView.setText(name);
-                        if (clipValueView != null) clipValueView.setText("01");
+                        if (clipBillboardView != null) clipBillboardView.setProjectName(name);
+                        updateClipCounter();
                         closeProjectBrowser(browser);
                     }).show();
         });
@@ -1429,8 +1433,8 @@ public final class MainActivity extends Activity {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString(PREF_PROJECT_NAME, name).apply();
                 if (projectNameView != null) projectNameView.setText(name);
-                if (clipValueView != null) clipValueView.setText("01");
-                if (clipBillboardView != null) clipBillboardView.refreshClips();
+                if (clipBillboardView != null) clipBillboardView.setProjectName(name);
+                updateClipCounter();
                 closeProjectBrowser(browser);
             });
         }
@@ -1582,6 +1586,30 @@ public final class MainActivity extends Activity {
         startDiscovery();
     }
 
+    private static String safeProjectFolderName(String value) {
+        if (value == null || value.trim().isEmpty()) return "Cinema_Pro";
+        String safe = value.trim().replaceAll("[^A-Za-z0-9._-]+", "_")
+                .replaceAll("^\\.+", "");
+        return safe.isEmpty() ? "Cinema_Pro" : safe;
+    }
+
+    private int countProjectClips() {
+        File movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        File base = movies == null ? new File(getFilesDir(), "Movies/CinemaPro")
+                : new File(movies, "CinemaPro");
+        File folder = new File(base, safeProjectFolderName(getProjectName()));
+        File[] clips = folder.listFiles((dir, name) -> name != null
+                && name.toLowerCase(Locale.US).endsWith(".mp4"));
+        return clips == null ? 0 : clips.length;
+    }
+
+    private void updateClipCounter() {
+        if (clipValueView != null) {
+            clipValueView.setText(String.format(Locale.US, "%02d",
+                    Math.min(99, countProjectClips() + 1)));
+        }
+    }
+
     private void captureViewfinderStill() {
         if (preview == null || !preview.isAvailable()) {
             toast("Preview is not ready");
@@ -1593,7 +1621,9 @@ public final class MainActivity extends Activity {
             return;
         }
         File pictures = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        File folder = new File(pictures, "CinemaPro");
+        File base = pictures == null ? new File(getFilesDir(), "Pictures/CinemaPro")
+                : new File(pictures, "CinemaPro");
+        File folder = new File(base, safeProjectFolderName(getProjectName()));
         if (!folder.exists() && !folder.mkdirs()) {
             bitmap.recycle();
             toast("Could not create the capture folder");
@@ -1644,7 +1674,7 @@ public final class MainActivity extends Activity {
         boolean highSpeed = selectedHighSpeedOption != null;
         previewController.stopPreview(() -> videoRecorder.start(selected, preview,
                 recordingSize, recordingFps, highSpeed, windFilterEnabled,
-                selectedAudioInputDeviceId, new Camera2VideoRecorder.Listener() {
+                selectedAudioInputDeviceId, getProjectName(), new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recordingStarting = false;
                 recording = true;
@@ -1670,7 +1700,7 @@ public final class MainActivity extends Activity {
 
                 if (clipBillboardView != null) clipBillboardView.refreshClips();
                 if (memoryView != null) memoryView.updateAvailableSpace();
-                if (clipValueView != null) clipValueView.setText("02");
+                updateClipCounter();
                 startSelectedPreview();
             }
 
