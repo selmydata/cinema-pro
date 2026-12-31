@@ -704,9 +704,8 @@ public final class UiInteractionScreenshotTest {
         ShotCollector(Instrumentation instrumentation) {
             this.instrumentation = instrumentation;
             Context context = instrumentation.getTargetContext();
-            // Keep the captures in app-private storage. External app-specific
-            // storage can be unavailable on headless/API-level emulator images;
-            // CI retrieves these files through run-as without storage grants.
+            // Keep a private working copy and publish each PNG through MediaStore.
+            // MediaStore output survives the package cleanup performed by Gradle CI.
             directory = new File(context.getFilesDir(), "ci-ui-interactions");
         }
 
@@ -745,8 +744,8 @@ public final class UiInteractionScreenshotTest {
             try {
                 assertTrue("Could not create interaction screenshot directory",
                         directory.isDirectory() || directory.mkdirs());
-                StringBuilder index = new StringBuilder("file\\tinteraction\\n");
-                for (String line : manifest) index.append(line).append('\\n');
+                StringBuilder index = new StringBuilder("file\tinteraction\n");
+                for (String line : manifest) index.append(line).append('\n');
                 byte[] indexBytes = index.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
                 try (FileOutputStream writer = new FileOutputStream(new File(directory, "index.tsv"))) {
