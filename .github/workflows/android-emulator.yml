@@ -229,23 +229,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEVICE_ARCHIVE="/sdcard/Download/CinemaPro-CI/cinema-pro-ui-interactions.zip"
-          ARCHIVE="$GITHUB_WORKSPACE/cinema-pro-ui-interactions.zip"
+          IMAGE_DIR="/sdcard/Pictures/CinemaPro-CI"
+          INDEX_FILE="/sdcard/Download/CinemaPro-CI/index.tsv"
           OUTPUT_DIR="$GITHUB_WORKSPACE/ci-ui-interactions"
           mkdir -p "$OUTPUT_DIR"
 
-          # The test writes PNGs locally, then publishes one ZIP to MediaStore
-          # Downloads before Gradle removes the target and instrumentation APKs.
-          timeout 20s adb -s "$ANDROID_SERIAL" shell ls -l "$DEVICE_ARCHIVE"
-          timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_ARCHIVE" "$ARCHIVE"
-          test -s "$ARCHIVE"
-          unzip -t "$ARCHIVE"
-          unzip -q "$ARCHIVE" -d "$OUTPUT_DIR"
-
+          # App-created MediaStore images and Downloads survive test APK cleanup.
+          timeout 20s adb -s "$ANDROID_SERIAL" shell ls -la "$IMAGE_DIR"
+          timeout 90s adb -s "$ANDROID_SERIAL" pull "$IMAGE_DIR/." "$OUTPUT_DIR/"
+          timeout 30s adb -s "$ANDROID_SERIAL" pull "$INDEX_FILE" "$OUTPUT_DIR/index.tsv"
           SCREENSHOT_COUNT="$(find "$OUTPUT_DIR" -type f -name '*.png' | wc -l | tr -d ' ')"
           echo "Retrieved $SCREENSHOT_COUNT per-control UI screenshots."
           if [[ "$SCREENSHOT_COUNT" -lt 1 ]]; then
-            echo "::error::The interaction ZIP contained no PNG screenshots."
+            echo "::error::MediaStore did not retain any interaction PNG screenshots."
             find "$OUTPUT_DIR" -maxdepth 1 -type f -printf '%f\\n' || true
             exit 1
           fi
