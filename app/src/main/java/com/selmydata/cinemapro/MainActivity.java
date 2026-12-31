@@ -2184,6 +2184,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         mediaIo.shutdown();
+        if (clipBillboardView != null) clipBillboardView.close();
         if (videoRecorder != null) videoRecorder.close();
         if (previewController != null) previewController.close();
         super.onDestroy();

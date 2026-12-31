@@ -3,14 +3,20 @@ package com.sonymobile.cinemapro.view.widget;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.ContentValues;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -26,13 +32,18 @@ import android.widget.VideoView;
 import com.selmydata.cinemapro.R;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Recovered Sony clip strip backed by a combined, in-app still/video reel. */
 public final class ClipBillboardView extends LinearLayout {
@@ -43,7 +54,16 @@ public final class ClipBillboardView extends LinearLayout {
     private LinearLayout thumbnails;
     private TextView allClips;
     private final List<File> mediaFiles = new ArrayList<>();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService mediaWorker = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "CinemaPro-ReelMedia");
+        thread.setDaemon(true);
+        return thread;
+    });
     private String activeProjectName = "Cinema Pro";
+    private Dialog viewerDialog;
+    private int refreshGeneration;
+    private volatile boolean closed;
 
     public ClipBillboardView(Context context) { this(context, null); }
     public ClipBillboardView(Context context, AttributeSet attrs) {
@@ -71,7 +91,8 @@ public final class ClipBillboardView extends LinearLayout {
 
     /** Includes video clips and grabbed stills from this project, newest first. */
     public void refreshClips() {
-        if (thumbnails == null) return;
+        if (closed || thumbnails == null) return;
+        final int generation = ++refreshGeneration;
         thumbnails.removeAllViews();
         mediaFiles.clear();
 
@@ -104,16 +125,35 @@ public final class ClipBillboardView extends LinearLayout {
             View item = android.view.LayoutInflater.from(getContext()).inflate(
                     R.layout.view_clip_billboard_item, thumbnails, false);
             ImageView thumbnail = item.findViewById(R.id.thumbnail);
-            Bitmap bitmap = createThumbnail(file);
-            if (bitmap != null) {
-                thumbnail.setImageBitmap(bitmap);
-            } else {
-                thumbnail.setBackgroundColor(0xFF252525);
-            }
+            thumbnail.setBackgroundColor(0xFF252525);
             item.setContentDescription((isVideo(file) ? "Video " : "Still image ")
                     + file.getName());
             item.setOnClickListener(v -> openMedia(file));
             thumbnails.addView(item);
+
+            try {
+                mediaWorker.execute(() -> {
+                    Bitmap decoded = null;
+                    try {
+                        decoded = createThumbnail(file);
+                    } catch (OutOfMemoryError | RuntimeException error) {
+                        android.util.Log.w("CinemaProReel",
+                                "Could not decode thumbnail for " + file.getName(), error);
+                    }
+                    Bitmap result = decoded;
+                    main.post(() -> {
+                        if (result == null) return;
+                        if (closed || generation != refreshGeneration
+                                || item.getParent() != thumbnails || !mediaFiles.contains(file)) {
+                            result.recycle();
+                            return;
+                        }
+                        thumbnail.setImageBitmap(result);
+                    });
+                });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // The Activity may be shutting down while the reel is refreshing.
+            }
         }
     }
 
@@ -158,7 +198,7 @@ public final class ClipBillboardView extends LinearLayout {
         options.inSampleSize = sample;
         try {
             return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
     }
@@ -176,16 +216,17 @@ public final class ClipBillboardView extends LinearLayout {
         options.inSampleSize = sample;
         try {
             return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
     }
 
     private Bitmap extractVideoFrame(File file, long timeUs, int maxWidth, int maxHeight) {
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        Bitmap frame = null;
         try {
             retriever.setDataSource(file.getAbsolutePath());
-            Bitmap frame = retriever.getFrameAtTime(timeUs,
+            frame = retriever.getFrameAtTime(timeUs,
                     MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
             if (frame == null) return null;
             float scale = Math.min(1f, Math.min(maxWidth / (float) frame.getWidth(),
@@ -196,7 +237,8 @@ public final class ClipBillboardView extends LinearLayout {
                     Math.max(1, Math.round(frame.getHeight() * scale)), true);
             if (scaled != frame) frame.recycle();
             return scaled;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
+            if (frame != null && !frame.isRecycled()) frame.recycle();
             return null;
         } finally {
             try { retriever.release(); } catch (IOException | RuntimeException ignored) {}
@@ -240,6 +282,7 @@ public final class ClipBillboardView extends LinearLayout {
     private void showViewer(int startIndex) {
         if (mediaFiles.isEmpty()) return;
         Dialog dialog = new Dialog(getContext(), android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        viewerDialog = dialog;
         FrameLayout root = new FrameLayout(getContext());
         root.setBackgroundColor(Color.BLACK);
 
@@ -295,6 +338,7 @@ public final class ClipBillboardView extends LinearLayout {
 
         final int[] current = {Math.max(0, Math.min(mediaFiles.size() - 1, startIndex))};
         final boolean[] still = {false};
+        final int[] imageGeneration = {0};
         Runnable[] renderItem = new Runnable[1];
         renderItem[0] = () -> {
             if (mediaFiles.isEmpty()) {
@@ -307,6 +351,7 @@ public final class ClipBillboardView extends LinearLayout {
                     current[0] + 1, mediaFiles.size(), selected.getName()));
             videoView.stopPlayback();
             if (isVideo(selected)) {
+                imageGeneration[0]++;
                 still[0] = false;
                 stillView.setVisibility(View.GONE);
                 videoView.setVisibility(View.VISIBLE);
@@ -327,11 +372,28 @@ public final class ClipBillboardView extends LinearLayout {
                 still[0] = true;
                 videoView.setVisibility(View.GONE);
                 stillView.setVisibility(View.VISIBLE);
-                Bitmap bitmap = decodeStillForViewer(selected);
-                stillView.setImageBitmap(bitmap);
+                stillView.setImageDrawable(null);
                 playback.setText("STILL");
                 playback.setEnabled(false);
                 grabFrame.setEnabled(false);
+                final int request = ++imageGeneration[0];
+                try {
+                    mediaWorker.execute(() -> {
+                        Bitmap decoded = decodeStillForViewer(selected);
+                        main.post(() -> {
+                            if (decoded == null) return;
+                            if (closed || !dialog.isShowing() || request != imageGeneration[0]
+                                    || current[0] >= mediaFiles.size()
+                                    || !selected.equals(mediaFiles.get(current[0]))) {
+                                decoded.recycle();
+                                return;
+                            }
+                            stillView.setImageBitmap(decoded);
+                        });
+                    });
+                } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                    // No more media work is accepted during Activity teardown.
+                }
             }
         };
 
@@ -358,15 +420,31 @@ public final class ClipBillboardView extends LinearLayout {
         grabFrame.setOnClickListener(v -> {
             if (still[0] || mediaFiles.isEmpty()) return;
             File source = mediaFiles.get(current[0]);
-            Bitmap frame = extractVideoFrame(source,
-                    Math.max(0, videoView.getCurrentPosition()) * 1000L, 4096, 2160);
-            if (frame == null) {
-                Toast.makeText(getContext(), "Could not extract this video frame",
-                        Toast.LENGTH_SHORT).show();
-                return;
+            String projectName = activeProjectName;
+            long timestampUs = Math.max(0, videoView.getCurrentPosition()) * 1000L;
+            grabFrame.setEnabled(false);
+            try {
+                mediaWorker.execute(() -> {
+                    Bitmap frame = null;
+                    try {
+                        frame = extractVideoFrame(source, timestampUs, 3840, 2160);
+                        if (frame == null) throw new IOException("Could not decode video frame");
+                        saveGrabbedStill(frame, projectName);
+                    } catch (IOException | RuntimeException | OutOfMemoryError error) {
+                        android.util.Log.e("CinemaProReel", "Frame grab failed", error);
+                        main.post(() -> Toast.makeText(getContext(),
+                                "Could not save this video frame",
+                                Toast.LENGTH_SHORT).show());
+                    } finally {
+                        if (frame != null && !frame.isRecycled()) frame.recycle();
+                    }
+                    main.post(() -> {
+                        if (!closed && dialog.isShowing()) grabFrame.setEnabled(!still[0]);
+                    });
+                });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                grabFrame.setEnabled(true);
             }
-            saveGrabbedStill(frame);
-            frame.recycle();
         });
 
         android.view.GestureDetector swipe = new android.view.GestureDetector(getContext(),
@@ -388,7 +466,9 @@ public final class ClipBillboardView extends LinearLayout {
 
         dialog.setContentView(root);
         dialog.setOnDismissListener(ignored -> {
+            imageGeneration[0]++;
             videoView.stopPlayback();
+            if (viewerDialog == dialog) viewerDialog = null;
             refreshClips();
         });
         dialog.show();
@@ -403,27 +483,75 @@ public final class ClipBillboardView extends LinearLayout {
         renderItem[0].run();
     }
 
-    private void saveGrabbedStill(Bitmap bitmap) {
+    private void saveGrabbedStill(Bitmap bitmap, String projectName) throws IOException {
         File root = getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES);
         File base = root == null ? new File(getContext().getFilesDir(),
                 "Pictures/" + APP_FOLDER) : new File(root, APP_FOLDER);
-        File folder = new File(base, activeProjectName);
+        File folder = new File(base, projectName);
         if (!folder.exists() && !folder.mkdirs()) {
-            Toast.makeText(getContext(), "Could not create still-image folder",
-                    Toast.LENGTH_SHORT).show();
-            return;
+            throw new IOException("Could not create still-image folder");
         }
         File file = new File(folder, "CinemaPro-Grab-" + System.currentTimeMillis() + ".jpg");
         try (FileOutputStream output = new FileOutputStream(file)) {
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
                 throw new IOException("JPEG encoder returned false");
             }
+            output.flush();
+        }
+        try {
+            publishStillToGallery(file, projectName);
+        } catch (RuntimeException | IOException e) {
+            android.util.Log.w("CinemaProReel",
+                    "Grabbed still saved privately; gallery indexing failed", e);
+        }
+        main.post(() -> {
+            if (closed) return;
+            refreshClips();
             Toast.makeText(getContext(), "Still saved: " + file.getName(),
                     Toast.LENGTH_SHORT).show();
-        } catch (IOException e) {
-            Toast.makeText(getContext(), "Could not save still: " + e.getMessage(),
-                    Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void publishStillToGallery(File source, String projectName) throws IOException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            MediaScannerConnection.scanFile(getContext(), new String[]{source.getAbsolutePath()},
+                    new String[]{"image/jpeg"}, null);
+            return;
         }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, source.getName());
+        values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/CinemaPro/" + projectName);
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri item = getContext().getContentResolver().insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        if (item == null) throw new IOException("MediaStore refused the still image");
+        try (InputStream input = new FileInputStream(source);
+             OutputStream output = getContext().getContentResolver().openOutputStream(item)) {
+            if (output == null) throw new IOException("Could not open still output stream");
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+            output.flush();
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContext().getContentResolver().update(item, publish, null, null);
+        } catch (IOException | RuntimeException e) {
+            getContext().getContentResolver().delete(item, null, null);
+            throw e;
+        }
+    }
+
+    /** Release the viewer and worker when the owning Activity is destroyed. */
+    public void close() {
+        closed = true;
+        refreshGeneration++;
+        if (viewerDialog != null) {
+            try { viewerDialog.dismiss(); } catch (RuntimeException ignored) {}
+            viewerDialog = null;
+        }
+        mediaWorker.shutdownNow();
     }
 
     private TextView label(String text, float size, int color) {
