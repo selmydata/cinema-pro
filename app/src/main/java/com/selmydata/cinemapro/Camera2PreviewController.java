@@ -56,6 +56,8 @@ final class Camera2PreviewController implements AutoCloseable {
     private int maxAfRegions;
     private int maxAeRegions;
     private volatile float zoomRatio = 1f;
+    private volatile float minZoomRatio = 1f;
+    private volatile float maxZoomRatio = 1f;
     private volatile int generation;
     private volatile boolean closed;
 
@@ -119,6 +121,8 @@ final class Camera2PreviewController implements AutoCloseable {
         requestedPreviewSize = defaultPreviewSize;
         highSpeedPreviewSize = null;
         zoomRatio = 1f;
+        minZoomRatio = 1f;
+        maxZoomRatio = 1f;
     }
 
     void start(CameraController.LensCandidate lens, TextureView view, Listener listener) {
@@ -139,6 +143,17 @@ final class Camera2PreviewController implements AutoCloseable {
                 CameraCharacteristics c = manager.getCameraCharacteristics(lens.parentId);
                 awbLockAvailable = Boolean.TRUE.equals(
                         c.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE));
+                minZoomRatio = 1f;
+                maxZoomRatio = valueOr(c.get(
+                        CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM), 1f);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Range<Float> zoomRange = c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+                    if (zoomRange != null) {
+                        minZoomRatio = Math.max(0.1f, zoomRange.getLower());
+                        maxZoomRatio = Math.max(minZoomRatio, zoomRange.getUpper());
+                    }
+                }
+                zoomRatio = Math.max(minZoomRatio, Math.min(maxZoomRatio, zoomRatio));
                 Integer sensorOrientationValue = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
                 int sensorOrientation = sensorOrientationValue == null
                         ? 0 : sensorOrientationValue;
@@ -274,7 +289,7 @@ final class Camera2PreviewController implements AutoCloseable {
                 videoStabilization, whiteBalanceGains, zoomRatio, activeArray);
     }
 
-    void restoreParameters(CameraParameters parameters) {
+    void restoreParameters(CameraParameters parameters, Size previewSize, Size highSpeedSize) {
         if (parameters == null) return;
         awbMode = parameters.awbMode;
         awbLock = parameters.awbLock;
@@ -290,6 +305,8 @@ final class Camera2PreviewController implements AutoCloseable {
         videoStabilization = parameters.videoStabilization;
         whiteBalanceGains = parameters.whiteBalanceGains;
         zoomRatio = parameters.zoomRatio;
+        requestedPreviewSize = highSpeedSize == null ? previewSize : highSpeedSize;
+        highSpeedPreviewSize = highSpeedSize;
         activeArray = parameters.activeArray == null ? null : new Rect(parameters.activeArray);
         updateRepeatingRequest();
     }
@@ -337,7 +354,7 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     void setZoomRatio(float ratio) {
-        zoomRatio = Math.max(1f, ratio);
+        zoomRatio = Math.max(minZoomRatio, Math.min(maxZoomRatio, ratio));
         updateRepeatingRequest();
     }
 
@@ -384,7 +401,7 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     void setAwbLock(boolean enabled) {
-        awbLock = enabled && awbLockAvailable
+        awbLock = enabled
                 && awbMode == CaptureRequest.CONTROL_AWB_MODE_AUTO
                 && whiteBalanceGains == null;
         updateRepeatingRequest();

@@ -53,7 +53,7 @@ final class CameraParameters {
         this.targetFpsRange = targetFpsRange;
         this.videoStabilization = videoStabilization;
         this.whiteBalanceGains = whiteBalanceGains;
-        this.zoomRatio = Math.max(1f, zoomRatio);
+        this.zoomRatio = Math.max(0.1f, zoomRatio);
         this.activeArray = activeArray == null ? null : new Rect(activeArray);
     }
 

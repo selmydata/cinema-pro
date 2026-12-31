@@ -35,7 +35,7 @@ public final class ZoomView extends View {
     }
 
     public void setRange(float minimum, float maximum) {
-        minZoom = Math.max(1f, minimum);
+        minZoom = Math.max(0.1f, minimum);
         maxZoom = Math.max(minZoom, maximum);
         currentZoom = Math.max(minZoom, Math.min(maxZoom, currentZoom));
         invalidate();

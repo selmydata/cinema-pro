@@ -542,9 +542,11 @@ public final class MainActivity extends Activity {
         pinchZoomRatio = state.zoomRatio;
 
         if (previewController != null && state.cameraParameters != null) {
-            previewController.restoreParameters(state.cameraParameters);
+            previewController.restoreParameters(state.cameraParameters, selectedPreviewSize,
+                    selectedHighSpeedOption == null ? null : selectedHighSpeedOption.size);
         }
         configureZoomControl();
+        pinchZoomRatio = state.zoomRatio;
         if (finderOverlayViews != null && finderOverlayViews.zoom instanceof ZoomView) {
             ((ZoomView) finderOverlayViews.zoom).setZoomRatio(pinchZoomRatio);
         }
@@ -639,7 +641,9 @@ public final class MainActivity extends Activity {
         if (finderOverlayViews == null || !(finderOverlayViews.zoom instanceof ZoomView)
                 || capabilities == null) return;
         ZoomView zoom = (ZoomView) finderOverlayViews.zoom;
-        float min = Math.max(1f, capabilities.minZoomRatio);
+        float min = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? Math.max(0.1f, capabilities.minZoomRatio)
+                : Math.max(1f, capabilities.minZoomRatio);
         float max = Math.max(min, capabilities.maxZoomRatio);
         zoom.setRange(min, max);
         zoom.setZoomRatio(1f);
@@ -655,12 +659,16 @@ public final class MainActivity extends Activity {
         ScaleGestureDetector detector = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                     @Override public boolean onScaleBegin(ScaleGestureDetector gesture) {
-                        return capabilities != null && capabilities.maxZoomRatio > 1.01f;
+                        return capabilities != null && (capabilities.maxZoomRatio > 1.01f
+                                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                                && capabilities.minZoomRatio < 0.99f));
                     }
 
                     @Override public boolean onScale(ScaleGestureDetector gesture) {
                         if (capabilities == null || previewController == null) return false;
-                        float minimum = Math.max(1f, capabilities.minZoomRatio);
+                        float minimum = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                                ? Math.max(0.1f, capabilities.minZoomRatio)
+                                : Math.max(1f, capabilities.minZoomRatio);
                         float maximum = Math.max(minimum, capabilities.maxZoomRatio);
                         pinchZoomRatio = Math.max(minimum, Math.min(maximum,
                                 pinchZoomRatio * gesture.getScaleFactor()));
@@ -977,7 +985,8 @@ public final class MainActivity extends Activity {
         SonyWhiteBalanceDialog.show(this, current, whiteBalanceKelvin, whiteBalanceTint,
                 capabilities.manualPostProcessing,
                 capabilities.awbLockAvailable
-                        && selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_AUTO,
+                        && selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_AUTO
+                        && selectedHighSpeedOption == null,
                 whiteBalanceLocked, new SonyWhiteBalanceDialog.Listener() {
                     @Override public void onModeSelected(int index) {
                         customWhiteBalance = index == 0;
@@ -1021,7 +1030,8 @@ public final class MainActivity extends Activity {
                     @Override public void onLockChanged(boolean locked) {
                         if (locked && (capabilities == null || !capabilities.awbLockAvailable
                                 || customWhiteBalance
-                                || selectedAwbMode != CaptureRequest.CONTROL_AWB_MODE_AUTO)) {
+                                || selectedAwbMode != CaptureRequest.CONTROL_AWB_MODE_AUTO
+                                || selectedHighSpeedOption != null)) {
                             whiteBalanceLocked = false;
                             previewController.setAwbLock(false);
                             toast("AWB lock is unavailable for this white-balance mode");
