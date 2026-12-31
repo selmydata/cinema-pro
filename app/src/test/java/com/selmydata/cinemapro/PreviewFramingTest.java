@@ -60,7 +60,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void touchCoordinatesRemainUnchangedForZeroRotation() {
-        float[] p = PreviewFraming.mapViewToSensorCoordinates(0.25f, 0.75f,
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(25f, 75f,
                 100, 100, 0);
         assertEquals(0.25f, p[0], EPSILON);
         assertEquals(0.75f, p[1], EPSILON);
