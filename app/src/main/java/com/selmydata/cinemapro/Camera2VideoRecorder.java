@@ -96,7 +96,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     }
 
     boolean isBusy() {
-        return recording || preparing;
+        return recording || preparing || stopping;
     }
 
     void start(CameraController.LensCandidate lens, TextureView view,
@@ -136,9 +136,11 @@ final class Camera2VideoRecorder implements AutoCloseable {
             CameraCharacteristics c = manager.getCameraCharacteristics(lens.parentId);
             android.hardware.camera2.params.StreamConfigurationMap map =
                     c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
-            Size size = chooseVideoSize(map == null ? null
-                    : map.getOutputSizes(MediaRecorder.class), requestedVideoSize,
-                    highSpeedRecording);
+            Size[] recordingSizes = map == null ? null
+                    : highSpeedRecording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? map.getHighSpeedVideoSizes()
+                    : map.getOutputSizes(MediaRecorder.class);
+            Size size = chooseVideoSize(recordingSizes, requestedVideoSize, highSpeedRecording);
             if (size == null) {
                 fail("Camera does not expose a MediaRecorder output size");
                 return;

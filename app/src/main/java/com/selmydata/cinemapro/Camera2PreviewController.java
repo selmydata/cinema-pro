@@ -56,8 +56,8 @@ final class Camera2PreviewController implements AutoCloseable {
     private int maxAfRegions;
     private int maxAeRegions;
     private volatile float zoomRatio = 1f;
-    private int generation;
-    private boolean closed;
+    private volatile int generation;
+    private volatile boolean closed;
 
     private volatile CameraController.LensCandidate activeLens;
     private volatile TextureView activeView;
@@ -169,17 +169,24 @@ final class Camera2PreviewController implements AutoCloseable {
                     @Override public void onDisconnected(CameraDevice camera) {
                         camera.close();
                         if (device == camera) device = null;
+                        if (closed || request != generation) return;
+                        releaseCamera();
                         error(listener, "Camera disconnected");
                     }
                     @Override public void onError(CameraDevice camera, int code) {
                         camera.close();
                         if (device == camera) device = null;
+                        if (closed || request != generation) return;
+                        releaseCamera();
                         error(listener, "Camera open error " + code);
                     }
                 }, worker);
             } catch (CameraAccessException | SecurityException | IllegalArgumentException
                      | IllegalStateException e) {
-                error(listener, "Preview open failed: " + e.getMessage());
+                if (!closed && request == generation) {
+                    releaseCamera();
+                    error(listener, "Preview open failed: " + e.getMessage());
+                }
             }
         });
     }
@@ -213,13 +220,16 @@ final class Camera2PreviewController implements AutoCloseable {
                     main.post(() -> {
                         if (!closed && request == generation) listener.onStarted();
                     });
-                } catch (CameraAccessException | IllegalStateException e) {
+                } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+                    releaseCamera();
                     error(listener, "Preview request failed: " + e.getMessage());
                 }
             }
 
             @Override public void onConfigureFailed(CameraCaptureSession failed) {
                 failed.close();
+                if (closed || request != generation) return;
+                releaseCamera();
                 error(listener, "Preview session configuration failed");
             }
         };
@@ -261,13 +271,23 @@ final class Camera2PreviewController implements AutoCloseable {
         snapshotParameters().applyTo(builder);
     }
 
+    private void applyRepeatingRequest(CaptureRequest request) throws CameraAccessException {
+        if (session instanceof CameraConstrainedHighSpeedCaptureSession) {
+            CameraConstrainedHighSpeedCaptureSession highSpeed =
+                    (CameraConstrainedHighSpeedCaptureSession) session;
+            highSpeed.setRepeatingBurst(
+                    highSpeed.createHighSpeedRequestList(request), previewCaptureCallback, worker);
+        } else {
+            session.setRepeatingRequest(request, previewCaptureCallback, worker);
+        }
+    }
+
     private void updateRepeatingRequest() {
         worker.post(() -> {
             if (closed || session == null || previewRequest == null) return;
             try {
                 applyRequestValues(previewRequest);
-                session.setRepeatingRequest(previewRequest.build(),
-                        previewCaptureCallback, worker);
+                applyRepeatingRequest(previewRequest.build());
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
                 Listener listener = activeListener;
                 if (listener != null) error(listener, "Camera2 rejected setting: " + e.getMessage());
@@ -411,7 +431,9 @@ final class Camera2PreviewController implements AutoCloseable {
 
     void focusAt(float x, float y, int viewWidth, int viewHeight) {
         worker.post(() -> {
-            if (closed || session == null || device == null || previewRequest == null
+            if (closed || session == null
+                    || session instanceof CameraConstrainedHighSpeedCaptureSession
+                    || device == null || previewRequest == null
                     || activeArray == null || maxAfRegions <= 0
                     || viewWidth <= 0 || viewHeight <= 0) return;
             Rect visibleSensorRegion = currentCropRegion();
@@ -459,8 +481,7 @@ final class Camera2PreviewController implements AutoCloseable {
                     try {
                         previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
                                 CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
-                        session.setRepeatingRequest(previewRequest.build(),
-                        previewCaptureCallback, worker);
+                        applyRepeatingRequest(previewRequest.build());
                     } catch (CameraAccessException | IllegalStateException ignored) {}
                 }, 180L);
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
@@ -479,7 +500,7 @@ final class Camera2PreviewController implements AutoCloseable {
                 previewRequest.set(CaptureRequest.CONTROL_AE_REGIONS, null);
                 previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
                         CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
-                session.setRepeatingRequest(previewRequest.build(), previewCaptureCallback, worker);
+                applyRepeatingRequest(previewRequest.build());
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException ignored) {}
         });
     }
