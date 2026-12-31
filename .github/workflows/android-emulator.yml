@@ -234,9 +234,8 @@ jobs:
           OUTPUT_DIR="$GITHUB_WORKSPACE/ci-ui-interactions"
           mkdir -p "$OUTPUT_DIR"
 
-          # The instrumentation test exports the archive before Gradle removes
-          # the test-installed app packages. Only the shell-readable shared file
-          # is pulled after connectedDebugAndroidTest completes.
+          # UiInteractionScreenshotTest exports the archive before the Android
+          # Gradle test task uninstalls its packages. Pull it after test cleanup.
           timeout 20s adb -s "$ANDROID_SERIAL" shell ls -l "$DEVICE_ARCHIVE"
           timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_ARCHIVE" "$ARCHIVE"
           test -s "$ARCHIVE"
@@ -246,7 +245,7 @@ jobs:
           SCREENSHOT_COUNT="$(find "$OUTPUT_DIR" -type f -name '*.png' | wc -l | tr -d ' ')"
           echo "Retrieved $SCREENSHOT_COUNT per-control UI screenshots."
           if [[ "$SCREENSHOT_COUNT" -lt 1 ]]; then
-            echo "::error::The interaction archive contained no PNG screenshots."
+            echo "::error::The exported interaction archive contained no PNG screenshots."
             cat "$RUNNER_TEMP/ci-ui-interactions-files.txt"
             exit 1
           fi
