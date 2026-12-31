@@ -1985,7 +1985,8 @@ public final class MainActivity extends Activity {
                 : clampLong(16_666_667L, capabilities.exposureTimeRange.getLower(),
                         capabilities.exposureTimeRange.getUpper());
         selectedHighSpeedOption = null;
-        selectedFpsRange = chooseDefaultFpsRange(capabilities);
+        selectedFpsRange = chooseDefaultFpsRange(capabilities, selectedPreviewSize);
+        adaptActiveManualExposureForFrameRate(selectedFpsRange);
         previewController.setWhiteBalanceMode(selectedAwbMode);
         previewController.setAutoFocusMode(selectedAfMode);
         previewController.setAutoExposure();
