@@ -26,7 +26,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void sixteenByNineBufferIsUndistortedAndCenterCroppedToWideFinder() {
-        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1920, 1080);
+        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1920, 1080, 0);
         float fillScale = Math.max(1124f / 1920f, 481f / 1080f);
 
         assertEquals(1920f / 1124f, p[0], EPSILON);
@@ -38,7 +38,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void fourByThreeBufferIsUndistortedAndCenterCroppedToWideFinder() {
-        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1440, 1080);
+        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1440, 1080, 0);
         float fillScale = Math.max(1124f / 1440f, 481f / 1080f);
 
         assertEquals(fillScale, p[2], EPSILON);
@@ -48,7 +48,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void rotatedPortraitBufferUsesUniformFillScaleAfterRotation() {
-        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1080, 1920);
+        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1080, 1920, 90);
         float fillScale = Math.max(1124f / 1920f, 481f / 1080f);
 
         assertEquals(fillScale, p[2], EPSILON);
@@ -60,7 +60,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void matchingAspectRatioRequiresNoCorrectionAfterFill() {
-        float[] p = PreviewFraming.centerCropParameters(1120, 480, 2240, 960);
+        float[] p = PreviewFraming.centerCropParameters(1120, 480, 2240, 960, 0);
 
         assertEquals(0.5f, p[2], EPSILON);
         assertEquals(1f, p[0] * p[2], EPSILON);

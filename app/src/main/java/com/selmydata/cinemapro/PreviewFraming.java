@@ -39,14 +39,18 @@ final class PreviewFraming {
      * uniformly scale it until the viewport is filled (center crop).
      */
     static float[] centerCropParameters(int viewWidth, int viewHeight,
-                                        int streamWidth, int streamHeight) {
+                                        int streamWidth, int streamHeight,
+                                        int rotationDegrees) {
         if (viewWidth <= 0 || viewHeight <= 0 || streamWidth <= 0 || streamHeight <= 0) {
             return new float[]{1f, 1f, 1f};
         }
         float inverseBufferScaleX = streamWidth / (float) viewWidth;
         float inverseBufferScaleY = streamHeight / (float) viewHeight;
-        float fillScale = Math.max(viewWidth / (float) streamWidth,
-                viewHeight / (float) streamHeight);
+        boolean quarterTurn = normalizeDegrees(rotationDegrees) % 180 != 0;
+        float displayedWidth = quarterTurn ? streamHeight : streamWidth;
+        float displayedHeight = quarterTurn ? streamWidth : streamHeight;
+        float fillScale = Math.max(viewWidth / displayedWidth,
+                viewHeight / displayedHeight);
         return new float[]{inverseBufferScaleX, inverseBufferScaleY, fillScale};
     }
 
@@ -60,7 +64,7 @@ final class PreviewFraming {
         float centerY = viewHeight / 2f;
         int rotation = normalizeDegrees(rotationDegrees);
         float[] parameters = centerCropParameters(
-                viewWidth, viewHeight, streamWidth, streamHeight);
+                viewWidth, viewHeight, streamWidth, streamHeight, rotation);
 
         // Matrix post operations left-multiply: final = uniformScale * rotation
         // * inverseInitialTextureMapping. This produces the standard Camera2
