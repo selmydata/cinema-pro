@@ -18,6 +18,9 @@ public final class ZoomView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF track = new RectF();
+    private final RectF bounds = new RectF();
+    private final android.graphics.Typeface zoomTypeface =
+            android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
     private float minZoom = 1f;
     private float maxZoom = 1f;
     private float currentZoom = 1f;
@@ -29,7 +32,6 @@ public final class ZoomView extends View {
         super(context, attrs, defStyleAttr);
         setClickable(true);
         setFocusable(true);
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
     }
 
     public void setRange(float minimum, float maximum) {
@@ -68,8 +70,8 @@ public final class ZoomView extends View {
 
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x88000000);
-        canvas.drawRoundRect(new RectF(0, 0, getWidth(), getHeight()),
-                9 * density, 9 * density, paint);
+        bounds.set(0, 0, getWidth(), getHeight());
+        canvas.drawRoundRect(bounds, 9 * density, 9 * density, paint);
 
         paint.setColor(0x99EEEEEE);
         canvas.drawRoundRect(track, rail, rail, paint);
@@ -92,8 +94,7 @@ public final class ZoomView extends View {
         paint.setColor(0xFFFFAA00);
         canvas.drawCircle(cx, markerY, 6 * density, paint);
         paint.setColor(0xFFFFFFFF);
-        paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                android.graphics.Typeface.NORMAL));
+        paint.setTypeface(zoomTypeface);
         canvas.drawText(String.format(Locale.US, "%.1f×", currentZoom),
                 cx, getHeight() - 2 * density, paint);
     }

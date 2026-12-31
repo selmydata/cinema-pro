@@ -6,6 +6,8 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.util.AttributeSet;
+import android.view.Display;
+import android.view.Surface;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -22,6 +24,10 @@ public final class SpiritLevelView extends LinearLayout implements SensorEventLi
     private float pitch;
     private float calibrationRoll;
     private float calibrationPitch;
+    private final float[] rotationMatrix = new float[9];
+    private final float[] remappedMatrix = new float[9];
+    private final float[] orientation = new float[3];
+    private boolean sensorRegistered;
     private static final String PREFS = "cinema_pro_project";
     private static final String PREF_CALIBRATION_ROLL = "level_calibration_roll";
     private static final String PREF_CALIBRATION_PITCH = "level_calibration_pitch";
@@ -47,21 +53,68 @@ public final class SpiritLevelView extends LinearLayout implements SensorEventLi
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (sensorManager != null && rotationSensor != null) {
-            sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
-        }
+        updateSensorRegistration();
     }
 
     @Override protected void onDetachedFromWindow() {
-        if (sensorManager != null) sensorManager.unregisterListener(this);
+        unregisterSensor();
         super.onDetachedFromWindow();
     }
 
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        updateSensorRegistration();
+    }
+
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        updateSensorRegistration();
+    }
+
+    private void updateSensorRegistration() {
+        boolean shouldRegister = isShown() && sensorManager != null && rotationSensor != null;
+        if (shouldRegister && !sensorRegistered) {
+            sensorRegistered = sensorManager.registerListener(
+                    this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
+        } else if (!shouldRegister) {
+            unregisterSensor();
+        }
+    }
+
+    private void unregisterSensor() {
+        if (sensorRegistered && sensorManager != null) {
+            sensorManager.unregisterListener(this);
+            sensorRegistered = false;
+        }
+    }
+
     @Override public void onSensorChanged(SensorEvent event) {
-        float[] matrix = new float[9];
-        float[] orientation = new float[3];
-        SensorManager.getRotationMatrixFromVector(matrix, event.values);
-        SensorManager.getOrientation(matrix, orientation);
+        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
+        int axisX = SensorManager.AXIS_X;
+        int axisY = SensorManager.AXIS_Y;
+        Display display = getDisplay();
+        int rotation = display == null ? Surface.ROTATION_0 : display.getRotation();
+        switch (rotation) {
+            case Surface.ROTATION_90:
+                axisX = SensorManager.AXIS_Y;
+                axisY = SensorManager.AXIS_MINUS_X;
+                break;
+            case Surface.ROTATION_180:
+                axisX = SensorManager.AXIS_MINUS_X;
+                axisY = SensorManager.AXIS_MINUS_Y;
+                break;
+            case Surface.ROTATION_270:
+                axisX = SensorManager.AXIS_MINUS_Y;
+                axisY = SensorManager.AXIS_X;
+                break;
+            default:
+                break;
+        }
+        if (SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, remappedMatrix)) {
+            SensorManager.getOrientation(remappedMatrix, orientation);
+        } else {
+            SensorManager.getOrientation(rotationMatrix, orientation);
+        }
         roll = (float) Math.toDegrees(orientation[2]);
         pitch = (float) Math.toDegrees(orientation[1]);
         updateAngle();

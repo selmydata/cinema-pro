@@ -69,6 +69,12 @@ public final class TouchAutoFocusView extends FrameLayout {
         invalidate();
     }
 
+    @Override protected void onDetachedFromWindow() {
+        handler.removeCallbacks(removeMarker);
+        focusRect = null;
+        super.onDetachedFromWindow();
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_UP
                 || event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {

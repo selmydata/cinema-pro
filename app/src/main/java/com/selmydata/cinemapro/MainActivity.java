@@ -63,8 +63,11 @@ import com.sonymobile.cinemapro.view.widget.MeteredManualView;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -72,6 +75,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final String TAG = "CinemaProCamera2";
@@ -123,6 +128,11 @@ public final class MainActivity extends Activity {
     private TextView hdrValueText;
     private TextView formatValueText;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService mediaIo = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "CinemaPro-MediaIO");
+        thread.setDaemon(true);
+        return thread;
+    });
     private long recordingStartElapsed;
     private int recordingFrameRate = 30;
     private boolean batteryReceiverRegistered;
@@ -1192,14 +1202,6 @@ public final class MainActivity extends Activity {
         if (current < 0) current = 0;
         new AlertDialog.Builder(this)
                 .setTitle("Audio settings")
-                .setMessage(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                        ? "Select the microphone for the next recording. The wind-filter option "
-                                + "switches to Android's voice-communication input preset, which may "
-                                + "activate device-side noise suppression. Processing is controlled "
-                                + "by the device and is not Sony's proprietary wind filter."
-                        : "This Android version cannot route to an individual input device. The "
-                                + "wind-filter option uses the voice-communication input preset; "
-                                + "actual noise processing depends on device support.")
                 .setSingleChoiceItems(labels.toArray(new String[0]), current,
                         (dialog, which) -> {
                             selectedAudioInputDeviceId = audioIds.get(which);
@@ -1218,7 +1220,7 @@ public final class MainActivity extends Activity {
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                     .putBoolean("wind_filter_enabled", windFilterEnabled).apply();
                             toast(windFilterEnabled
-                                    ? "Voice-processed input selected for next recording"
+                                    ? "Android voice processing selected; effect depends on the device"
                                     : "Standard camcorder audio input selected");
                         })
                 .setNegativeButton("Close", null)
@@ -1357,7 +1359,7 @@ public final class MainActivity extends Activity {
                         moveProjectMediaFolders(previousName, name);
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putString(PREF_PROJECT_NAME, name).apply();
-                        rememberProjectName(name);
+                        rememberProjectName(previousName, name);
                         if (projectNameView != null) projectNameView.setText(name);
                         if (clipBillboardView != null) clipBillboardView.setProjectName(name);
                         updateClipCounter();
@@ -1366,9 +1368,16 @@ public final class MainActivity extends Activity {
     }
 
     private void rememberProjectName(String name) {
+        rememberProjectName(null, name);
+    }
+
+    private void rememberProjectName(String previousName, String name) {
         if (name == null || name.trim().isEmpty()) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Set<String> saved = new HashSet<>(prefs.getStringSet(PREF_PROJECTS, Collections.emptySet()));
+        if (previousName != null && !previousName.trim().isEmpty()) {
+            saved.remove(previousName.trim());
+        }
         saved.add(name.trim());
         prefs.edit().putStringSet(PREF_PROJECTS, saved).apply();
     }
@@ -1619,10 +1628,12 @@ public final class MainActivity extends Activity {
         String fromFolderName = safeProjectFolderName(fromName);
         String toFolderName = safeProjectFolderName(toName);
         if (fromFolderName.equals(toFolderName)) return;
-        moveProjectFolder(getExternalFilesDir(Environment.DIRECTORY_MOVIES),
-                fromFolderName, toFolderName);
-        moveProjectFolder(getExternalFilesDir(Environment.DIRECTORY_PICTURES),
-                fromFolderName, toFolderName);
+        File moviesRoot = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        File picturesRoot = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        if (moviesRoot == null) moviesRoot = new File(getFilesDir(), "Movies");
+        if (picturesRoot == null) picturesRoot = new File(getFilesDir(), "Pictures");
+        moveProjectFolder(moviesRoot, fromFolderName, toFolderName);
+        moveProjectFolder(picturesRoot, fromFolderName, toFolderName);
     }
 
     private void moveProjectFolder(File mediaRoot, String fromName, String toName) {
@@ -1684,31 +1695,87 @@ public final class MainActivity extends Activity {
             toast("Preview is not ready");
             return;
         }
+        // TextureView.getBitmap() must run while the view is attached; keep only this
+        // GPU readback on the UI thread. JPEG encoding, storage and gallery indexing
+        // are handled by the media worker.
         Bitmap bitmap = preview.getBitmap();
         if (bitmap == null) {
             toast("Could not capture the current preview frame");
             return;
         }
+        String projectFolder = safeProjectFolderName(getProjectName());
         File pictures = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
         File base = pictures == null ? new File(getFilesDir(), "Pictures/CinemaPro")
                 : new File(pictures, "CinemaPro");
-        File folder = new File(base, safeProjectFolderName(getProjectName()));
-        if (!folder.exists() && !folder.mkdirs()) {
-            bitmap.recycle();
-            toast("Could not create the capture folder");
+        File folder = new File(base, projectFolder);
+        File file = new File(folder, "CinemaPro-" + System.currentTimeMillis() + ".jpg");
+
+        mediaIo.execute(() -> {
+            boolean saved = false;
+            try {
+                if (!folder.exists() && !folder.mkdirs()) {
+                    throw new IOException("Could not create the capture folder");
+                }
+                try (FileOutputStream output = new FileOutputStream(file)) {
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
+                        throw new IOException("JPEG encoder returned no image data");
+                    }
+                    output.flush();
+                }
+                indexStillInGallery(file, projectFolder);
+                saved = true;
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Still capture failed", e);
+                if (file.exists()) file.delete();
+            } finally {
+                bitmap.recycle();
+            }
+
+            final boolean completed = saved;
+            uiHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (completed) {
+                    if (clipBillboardView != null) clipBillboardView.refreshClips();
+                    if (memoryView != null) memoryView.updateAvailableSpace();
+                    toast("Still saved: " + file.getName());
+                } else {
+                    toast("Still capture failed; check available storage");
+                }
+            });
+        });
+    }
+
+    private void indexStillInGallery(File source, String projectFolder) throws IOException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            MediaScannerConnection.scanFile(this, new String[]{source.getAbsolutePath()},
+                    new String[]{"image/jpeg"}, null);
             return;
         }
-        File file = new File(folder, "CinemaPro-" + System.currentTimeMillis() + ".jpg");
-        try (FileOutputStream output = new FileOutputStream(file)) {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output);
-            if (clipBillboardView != null) clipBillboardView.refreshClips();
-            if (memoryView != null) memoryView.updateAvailableSpace();
-            toast("Still saved: " + file.getName());
-        } catch (IOException e) {
-            Log.e(TAG, "Still capture failed", e);
-            toast("Still capture failed: " + e.getMessage());
-        } finally {
-            bitmap.recycle();
+
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, source.getName());
+        values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/CinemaPro/" + projectFolder);
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+        Uri item = getContentResolver().insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        if (item == null) throw new IOException("MediaStore refused the still image");
+
+        try (InputStream input = new FileInputStream(source);
+             OutputStream output = getContentResolver().openOutputStream(item)) {
+            if (output == null) throw new IOException("Could not open gallery output stream");
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+            output.flush();
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(item, publish, null, null);
+        } catch (IOException | RuntimeException e) {
+            getContentResolver().delete(item, null, null);
+            throw e;
         }
     }
 
@@ -2062,6 +2129,19 @@ public final class MainActivity extends Activity {
             closeProjectBrowser(browser);
             return;
         }
+        FrameLayout host = findViewById(R.id.control_frame);
+        if (host != null) {
+            View picker = host.findViewWithTag("cinema-pro-setting-overlay");
+            if (picker != null) {
+                host.removeView(picker);
+                return;
+            }
+            View menu = host.findViewWithTag("cinema-pro-global-menu-overlay");
+            if (menu != null) {
+                host.removeView(menu);
+                return;
+            }
+        }
         super.onBackPressed();
     }
 
@@ -2103,7 +2183,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-
+        mediaIo.shutdown();
         if (videoRecorder != null) videoRecorder.close();
         if (previewController != null) previewController.close();
         super.onDestroy();
