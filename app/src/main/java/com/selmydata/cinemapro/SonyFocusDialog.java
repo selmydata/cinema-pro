@@ -129,8 +129,19 @@ final class SonyFocusDialog {
         actions.addView(ok, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
-        final float[] markerPositions = {-1f, -1f};
-        final int[] lastChangedMarker = {0};
+        android.content.SharedPreferences focusPrefs = activity.getSharedPreferences(
+                "cinema_pro_project", Activity.MODE_PRIVATE);
+        final String markerAKey = "focus_marker_a_diopters";
+        final String markerBKey = "focus_marker_b_diopters";
+        float savedA = focusPrefs.getFloat(markerAKey, -1f);
+        float savedB = focusPrefs.getFloat(markerBKey, -1f);
+        final float[] markerPositions = {
+                savedA < 0f ? -1f : Math.min(maxDiopters, savedA),
+                savedB < 0f ? -1f : Math.min(maxDiopters, savedB)
+        };
+        Runnable updateMarkerStatus = () -> markerStatus.setText(
+                "A " + formatMarkerDistance(markerPositions[0])
+                        + "    B " + formatMarkerDistance(markerPositions[1]));
         focus.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (!fromUser) return;
@@ -141,32 +152,43 @@ final class SonyFocusDialog {
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
+        updateMarkerStatus.run();
         markerA.setOnClickListener(v -> {
-            markerPositions[0] = dioptersFor(focus.getProgress(), maxDiopters);
-            lastChangedMarker[0] = 0;
-            markerStatus.setText(String.format(java.util.Locale.US,
-                    "A %.1f m    B %s", displayDistance(markerPositions[0]),
-                    markerPositions[1] < 0 ? "—" : String.format(java.util.Locale.US,
-                            "%.1f m", displayDistance(markerPositions[1]))));
+            if (markerPositions[0] < 0f) {
+                markerPositions[0] = dioptersFor(focus.getProgress(), maxDiopters);
+                focusPrefs.edit().putFloat(markerAKey, markerPositions[0]).apply();
+            } else {
+                float value = markerPositions[0];
+                focus.setProgress(progressFor(value, maxDiopters));
+                if (listener != null) listener.onFocusChanged(value);
+            }
+            updateMarkerStatus.run();
         });
         markerB.setOnClickListener(v -> {
+            if (markerPositions[1] < 0f) {
+                markerPositions[1] = dioptersFor(focus.getProgress(), maxDiopters);
+                focusPrefs.edit().putFloat(markerBKey, markerPositions[1]).apply();
+            } else {
+                float value = markerPositions[1];
+                focus.setProgress(progressFor(value, maxDiopters));
+                if (listener != null) listener.onFocusChanged(value);
+            }
+            updateMarkerStatus.run();
+        });
+        markerA.setOnLongClickListener(v -> {
+            markerPositions[0] = dioptersFor(focus.getProgress(), maxDiopters);
+            focusPrefs.edit().putFloat(markerAKey, markerPositions[0]).apply();
+            updateMarkerStatus.run();
+            return true;
+        });
+        markerB.setOnLongClickListener(v -> {
             markerPositions[1] = dioptersFor(focus.getProgress(), maxDiopters);
-            lastChangedMarker[0] = 1;
-            markerStatus.setText(String.format(java.util.Locale.US,
-                    "A %s    B %.1f m",
-                    markerPositions[0] < 0 ? "—" : String.format(java.util.Locale.US,
-                            "%.1f m", displayDistance(markerPositions[0])),
-                    displayDistance(markerPositions[1])));
+            focusPrefs.edit().putFloat(markerBKey, markerPositions[1]).apply();
+            updateMarkerStatus.run();
+            return true;
         });
         up.setOnClickListener(v -> adjust(focus, 25, maxDiopters, listener));
         down.setOnClickListener(v -> adjust(focus, -25, maxDiopters, listener));
-        markerStatus.setOnClickListener(v -> {
-            float saved = markerPositions[lastChangedMarker[0]];
-            if (saved >= 0f) {
-                focus.setProgress(progressFor(saved, maxDiopters));
-                if (listener != null) listener.onFocusChanged(saved);
-            }
-        });
         settings.setOnClickListener(v -> markerStatus.setText("Focus markers"));
         af.setOnClickListener(v -> {
             if (listener != null) listener.onAutoFocus();
@@ -210,8 +232,10 @@ final class SonyFocusDialog {
         return (1000 - progress) / 1000f * maximum;
     }
 
-    private static float displayDistance(float diopters) {
-        return diopters <= 0.01f ? Float.POSITIVE_INFINITY : 1f / diopters;
+    private static String formatMarkerDistance(float diopters) {
+        if (diopters < 0f) return "—";
+        if (diopters <= 0.01f) return "∞";
+        return String.format(java.util.Locale.US, "%.1f m", 1f / diopters);
     }
 
     private static TextView label(Activity activity, String text) {

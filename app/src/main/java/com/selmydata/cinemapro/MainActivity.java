@@ -1098,7 +1098,7 @@ public final class MainActivity extends Activity {
                         applyFrameGuideSelection(selection);
                     }
 
-                    @Override public void onGridChanged(boolean enabled) {
+                    @Override public boolean onGridChanged(boolean enabled) {
                         gridEnabled = enabled;
                         if (finderOverlayViews != null && finderOverlayViews.grid != null) {
                             finderOverlayViews.grid.setVisibility(displayOverlaysVisible && enabled
@@ -1106,9 +1106,10 @@ public final class MainActivity extends Activity {
                         }
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("grid_enabled", enabled).apply();
+                        return gridEnabled == enabled;
                     }
 
-                    @Override public void onMeteredManualChanged(boolean enabled) {
+                    @Override public boolean onMeteredManualChanged(boolean enabled) {
                         if (enabled && (capabilities == null || !capabilities.supportsManualExposure())) {
                             meteredManualEnabled = false;
                             toast("Metered manual requires manual sensor support");
@@ -1122,9 +1123,16 @@ public final class MainActivity extends Activity {
                                     ? View.VISIBLE : View.GONE);
                             meteredManualView.setProgress(50);
                         }
+                        return meteredManualEnabled == enabled;
                     }
 
-                    @Override public void onLevelChanged(boolean enabled) {
+                    @Override public boolean onLevelChanged(boolean enabled) {
+                        if (enabled && (!(spiritLevelView instanceof SpiritLevelView)
+                                || !((SpiritLevelView) spiritLevelView).isCalibrationAvailable())) {
+                            levelEnabled = false;
+                            toast("This device does not expose a rotation-vector sensor");
+                            return false;
+                        }
                         levelEnabled = enabled;
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("level_enabled", enabled).apply();
@@ -1132,17 +1140,19 @@ public final class MainActivity extends Activity {
                             spiritLevelView.setVisibility(enabled && !recording
                                     ? View.VISIBLE : View.GONE);
                         }
+                        return levelEnabled == enabled;
                     }
 
-                    @Override public void onWindFilterChanged(boolean enabled) {
+                    @Override public boolean onWindFilterChanged(boolean enabled) {
                         windFilterEnabled = enabled;
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("wind_filter_enabled", enabled).apply();
                         toast(enabled ? "Voice-processed input selected for the next recording"
                                 : "Standard camcorder audio input selected");
+                        return windFilterEnabled == enabled;
                     }
 
-                    @Override public void onStabilizerChanged(boolean enabled) {
+                    @Override public boolean onStabilizerChanged(boolean enabled) {
                         if (capabilities == null || !capabilities.videoStabilization) {
                             stabilizerEnabled = false;
                             toast("Video stabilization is not exposed by this camera");
@@ -1154,6 +1164,7 @@ public final class MainActivity extends Activity {
                         }
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("stabilizer_enabled", stabilizerEnabled).apply();
+                        return stabilizerEnabled == enabled;
                     }
                 });
     }
@@ -1741,7 +1752,12 @@ public final class MainActivity extends Activity {
                     }
                     output.flush();
                 }
-                indexStillInGallery(file, projectFolder);
+                try {
+                    indexStillInGallery(file, projectFolder);
+                } catch (IOException | RuntimeException galleryError) {
+                    Log.w(TAG, "Still is saved in the project reel; gallery indexing failed",
+                            galleryError);
+                }
                 saved = true;
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "Still capture failed", e);

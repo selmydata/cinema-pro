@@ -33,11 +33,11 @@ final class SonyGlobalMenuDialog {
     interface Listener {
         void onAction(int action);
         void onFrameGuideSelected(int selection);
-        void onGridChanged(boolean enabled);
-        void onMeteredManualChanged(boolean enabled);
-        void onLevelChanged(boolean enabled);
-        void onStabilizerChanged(boolean enabled);
-        void onWindFilterChanged(boolean enabled);
+        boolean onGridChanged(boolean enabled);
+        boolean onMeteredManualChanged(boolean enabled);
+        boolean onLevelChanged(boolean enabled);
+        boolean onStabilizerChanged(boolean enabled);
+        boolean onWindFilterChanged(boolean enabled);
     }
 
     private SonyGlobalMenuDialog() {}
@@ -140,7 +140,7 @@ final class SonyGlobalMenuDialog {
         overlay.requestFocus();
     }
 
-    private interface ToggleListener { void onChanged(boolean enabled); }
+    private interface ToggleListener { boolean onChanged(boolean enabled); }
 
     private static void bindToggle(View root, int id, TextView value, boolean initial,
                                    ToggleListener listener) {
@@ -148,9 +148,10 @@ final class SonyGlobalMenuDialog {
         if (row == null) return;
         final boolean[] state = {initial};
         row.setOnClickListener(v -> {
-            state[0] = !state[0];
+            boolean requested = !state[0];
+            boolean accepted = listener == null || listener.onChanged(requested);
+            if (accepted) state[0] = requested;
             update(value, onOff(state[0]));
-            if (listener != null) listener.onChanged(state[0]);
         });
     }
 

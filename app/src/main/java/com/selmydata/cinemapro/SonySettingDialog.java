@@ -69,6 +69,8 @@ final class SonySettingDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView titleView = overlay.findViewById(R.id.top_title);
+        final TextView headerReadout = headerValue == null ? null
+                : overlay.findViewById(R.id.top_button_value);
         FrameLayout content = overlay.findViewById(R.id.custom_content);
         View actions = overlay.findViewById(R.id.setting_view);
         View cancel = overlay.findViewById(R.id.alt_button);
@@ -197,6 +199,7 @@ final class SonySettingDialog {
         Runnable updateAppearance = () -> {
             int centred = clamp(Math.round(scroll.getScrollY() / (float) rowHeight[0]),
                     0, options.size() - 1);
+            if (headerReadout != null) headerReadout.setText(options.get(centred));
             for (int i = 0; i < labels.size(); i++) {
                 int distance = Math.abs(i - centred);
                 TextView label = labels.get(i);
