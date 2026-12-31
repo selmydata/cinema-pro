@@ -26,8 +26,9 @@ final class SonyWhiteBalanceDialog {
     private SonyWhiteBalanceDialog() {}
 
     static void show(Activity activity, int selectedIndex, int kelvin, int tint,
-                     boolean customSupported, boolean awbLockSupported,
-                     boolean initiallyLocked, Listener listener) {
+                     boolean customSupported, boolean autoSupported,
+                     boolean incandescentSupported, boolean fluorescentSupported,
+                     boolean awbLockSupported, boolean initiallyLocked, Listener listener) {
         if (activity == null || activity.isFinishing()) return;
         FrameLayout host = activity.findViewById(R.id.control_frame);
         if (host == null) return;
@@ -71,18 +72,22 @@ final class SonyWhiteBalanceDialog {
 
         int initial = Math.max(0, Math.min(OPTIONS.length - 1, selectedIndex));
         final boolean[] customSelected = {initial == 0};
-        final boolean[] lockState = {awbLockSupported && initiallyLocked && !customSelected[0]};
+        final boolean[] autoSelected = {initial == 1};
+        final boolean[] modeSupported = {
+                customSupported, autoSupported, incandescentSupported, fluorescentSupported
+        };
+        final boolean[] lockState = {awbLockSupported && initiallyLocked && autoSelected[0]};
         Runnable updateLockUi = () -> {
             if (lockValue != null) lockValue.setText(lockState[0] ? "On" : "Off");
             if (topButton != null) {
-                boolean enabled = awbLockSupported && !customSelected[0];
+                boolean enabled = awbLockSupported && autoSelected[0];
                 topButton.setEnabled(enabled);
                 topButton.setAlpha(enabled ? 1f : 0.4f);
             }
         };
         if (topButton != null) {
             topButton.setOnClickListener(v -> {
-                if (!awbLockSupported || customSelected[0]) return;
+                if (!awbLockSupported || !autoSelected[0]) return;
                 lockState[0] = !lockState[0];
                 updateLockUi.run();
                 if (listener != null) listener.onLockChanged(lockState[0]);
@@ -102,11 +107,13 @@ final class SonyWhiteBalanceDialog {
                     ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
             rowParams.bottomMargin = dp(activity, 2);
             root.addView(row, rowParams);
-            row.setEnabled(index != 0 || customSupported);
-            row.setAlpha(index == 0 && !customSupported ? 0.45f : 1f);
+            row.setEnabled(modeSupported[index]);
+            row.setAlpha(modeSupported[index] ? 1f : 0.45f);
             row.setOnClickListener(v -> {
+                if (!modeSupported[index]) return;
                 customSelected[0] = index == 0;
-                if (customSelected[0] && lockState[0]) {
+                autoSelected[0] = index == 1;
+                if (!autoSelected[0] && lockState[0]) {
                     lockState[0] = false;
                     if (listener != null) listener.onLockChanged(false);
                 }

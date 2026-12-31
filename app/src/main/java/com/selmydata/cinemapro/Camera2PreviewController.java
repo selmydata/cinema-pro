@@ -397,7 +397,7 @@ final class Camera2PreviewController implements AutoCloseable {
     void setWhiteBalanceMode(int mode) {
         awbMode = mode;
         whiteBalanceGains = null;
-        if (mode == CaptureRequest.CONTROL_AWB_MODE_OFF) awbLock = false;
+        if (mode != CaptureRequest.CONTROL_AWB_MODE_AUTO) awbLock = false;
         updateRepeatingRequest();
     }
 

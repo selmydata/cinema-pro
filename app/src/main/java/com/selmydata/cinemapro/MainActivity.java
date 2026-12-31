@@ -984,6 +984,9 @@ public final class MainActivity extends Activity {
         }
         SonyWhiteBalanceDialog.show(this, current, whiteBalanceKelvin, whiteBalanceTint,
                 capabilities.manualPostProcessing,
+                contains(capabilities.awbModes, CaptureRequest.CONTROL_AWB_MODE_AUTO),
+                contains(capabilities.awbModes, CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT),
+                contains(capabilities.awbModes, CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT),
                 capabilities.awbLockAvailable
                         && selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_AUTO
                         && selectedHighSpeedOption == null,
@@ -1010,6 +1013,10 @@ public final class MainActivity extends Activity {
                             return;
                         }
                         selectedAwbMode = mode;
+                        if (mode != CaptureRequest.CONTROL_AWB_MODE_AUTO) {
+                            whiteBalanceLocked = false;
+                            previewController.setAwbLock(false);
+                        }
                         previewController.setWhiteBalanceMode(mode);
                         wbTile.setValue(index == 2 ? "TUNGSTEN"
                                 : index == 3 ? "FLUORESCENT" : "AUTO");
