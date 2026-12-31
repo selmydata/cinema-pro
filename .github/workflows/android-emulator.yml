@@ -189,6 +189,31 @@ jobs:
           ps -ef | grep -E '[e]mulator|[q]emu-system' || true
           exit 1
 
+      - name: Upload debug APK
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cinema-pro-api30-debug-apk-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run Android instrumentation tests
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
+        shell: bash
+        timeout-minutes: 18
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          set -euo pipefail
+          adb devices -l
+          test "$(timeout 10s adb -s "$ANDROID_SERIAL" get-state)" = "device"
+          timeout --signal=TERM --kill-after=30s 15m \
+            ./gradlew --no-daemon --stacktrace --max-workers=2 \
+            :app:connectedDebugAndroidTest
+
+      # Run after instrumentation: the recording test creates a real clip so the
+      # screenshot proves the on-screen reel displays recorded media.
       - name: Capture the app in the Sony landscape workspace
         id: capture_ui
         if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
@@ -339,15 +364,6 @@ jobs:
           echo "Verified Cinema Pro UI screenshot captured: $SCREENSHOT"
           ls -lh "$SCREENSHOT"
 
-      - name: Upload debug APK
-        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: cinema-pro-api30-debug-apk-${{ github.sha }}
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Upload verified UI screenshot
         if: ${{ steps.capture_ui.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -356,20 +372,6 @@ jobs:
           path: cinema-pro-ui.png
           if-no-files-found: error
           retention-days: 14
-
-      - name: Run Android instrumentation tests
-        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
-        shell: bash
-        timeout-minutes: 18
-        env:
-          ANDROID_SERIAL: emulator-5554
-        run: |
-          set -euo pipefail
-          adb devices -l
-          test "$(timeout 10s adb -s "$ANDROID_SERIAL" get-state)" = "device"
-          timeout --signal=TERM --kill-after=30s 15m \
-            ./gradlew --no-daemon --stacktrace --max-workers=2 \
-            :app:connectedDebugAndroidTest
 
       - name: Collect emulator diagnostics
         if: always()
