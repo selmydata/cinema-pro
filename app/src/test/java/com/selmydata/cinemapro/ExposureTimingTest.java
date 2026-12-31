@@ -69,6 +69,26 @@ public final class ExposureTimingTest {
     }
 
     @Test
+    public void isoOptionsUseAdvertisedSensorMinimumWhenNoStandardFits() {
+        java.util.List<Integer> values = ExposureTiming.supportedIsoValues(73, 75);
+        org.junit.Assert.assertEquals(1, values.size());
+        org.junit.Assert.assertEquals(Integer.valueOf(73), values.get(0));
+    }
+
+    @Test
+    public void isoOptionsIncludeOnlyStandardValuesWithinSensorRange() {
+        java.util.List<Integer> values = ExposureTiming.supportedIsoValues(100, 400);
+        org.junit.Assert.assertEquals(java.util.Arrays.asList(100, 125, 160, 200, 250, 320, 400),
+                values);
+    }
+
+    @Test
+    public void isoOptionsRejectInvalidSensorRanges() {
+        org.junit.Assert.assertTrue(ExposureTiming.supportedIsoValues(800, 400).isEmpty());
+        org.junit.Assert.assertTrue(ExposureTiming.supportedIsoValues(0, 400).isEmpty());
+    }
+
+    @Test
     public void rejectsInvalidRangesAndFrameRates() {
         assertEquals(-1L, ExposureTiming.adaptForFrameRate(10 * MS, 1_000L, 100L, 30));
         assertEquals(-1L, ExposureTiming.adaptForFrameRate(10 * MS, 1_000L, 100 * MS, 0));

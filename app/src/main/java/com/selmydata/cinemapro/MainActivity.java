@@ -1189,13 +1189,10 @@ public final class MainActivity extends Activity {
         List<String> labels = new ArrayList<>();
         values.add(-1);
         labels.add("Auto");
-        int[] standards = {50, 64, 80, 100, 125, 160, 200, 250, 320, 400,
-                500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400};
-        for (int value : standards) {
-            if (value >= range.getLower() && value <= range.getUpper()) {
-                values.add(value);
-                labels.add(String.valueOf(value));
-            }
+        for (int value : ExposureTiming.supportedIsoValues(
+                range.getLower(), range.getUpper())) {
+            values.add(value);
+            labels.add(String.valueOf(value));
         }
         int current = manualIsoIndex(values);
         String currentLabel = values.get(current) == -1 ? "Auto" : String.valueOf(values.get(current));

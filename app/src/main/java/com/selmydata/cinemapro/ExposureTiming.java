@@ -13,7 +13,23 @@ final class ExposureTiming {
             100_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L
     };
 
+    private static final int[] STANDARD_ISO_VALUES = {
+            50, 64, 80, 100, 125, 160, 200, 250, 320, 400,
+            500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400
+    };
+
     private ExposureTiming() {}
+
+    /** Standard sensitivity choices, with a valid sensor-boundary fallback. */
+    static List<Integer> supportedIsoValues(int minimumIso, int maximumIso) {
+        List<Integer> values = new ArrayList<>();
+        if (minimumIso <= 0 || maximumIso < minimumIso) return values;
+        for (int value : STANDARD_ISO_VALUES) {
+            if (value >= minimumIso && value <= maximumIso) values.add(value);
+        }
+        if (values.isEmpty()) values.add(minimumIso);
+        return values;
+    }
 
     /**
      * Keeps manual exposure within the frame duration. If the selected exposure no longer
