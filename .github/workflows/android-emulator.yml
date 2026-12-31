@@ -221,7 +221,7 @@ jobs:
           OUTPUT_DIR="$GITHUB_WORKSPACE/ci-ui-interactions"
           mkdir -p "$OUTPUT_DIR"
           if timeout 15s adb -s "$ANDROID_SERIAL" shell test -d "$DEVICE_DIR"; then
-            timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_DIR" "$OUTPUT_DIR"
+            timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_DIR/." "$OUTPUT_DIR/"
           else
             echo "::error::The instrumentation run did not create its per-control screenshot directory."
             timeout 15s adb -s "$ANDROID_SERIAL" shell ls -la               "/sdcard/Android/data/com.selmydata.cinemapro/files/Pictures" || true
