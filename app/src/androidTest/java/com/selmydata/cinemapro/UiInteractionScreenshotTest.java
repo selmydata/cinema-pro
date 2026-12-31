@@ -697,11 +697,10 @@ public final class UiInteractionScreenshotTest {
         ShotCollector(Instrumentation instrumentation) {
             this.instrumentation = instrumentation;
             Context context = instrumentation.getTargetContext();
-            File pictures = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-            File root = pictures == null
-                    ? new File(context.getFilesDir(), "Pictures")
-                    : pictures;
-            directory = new File(root, "ci-ui-interactions");
+            // Keep the captures in app-private storage. External app-specific
+            // storage can be unavailable on headless/API-level emulator images;
+            // CI retrieves these files through run-as without storage grants.
+            directory = new File(context.getFilesDir(), "ci-ui-interactions");
         }
 
         void capture(String label) throws Exception {
