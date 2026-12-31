@@ -305,24 +305,29 @@ public final class StartupSmokeTest {
                                 selectedGuide.set(selection);
                             }
 
-                            @Override public void onGridChanged(boolean enabled) {
+                            @Override public boolean onGridChanged(boolean enabled) {
                                 gridEnabled.set(enabled);
+                                return true;
                             }
 
-                            @Override public void onMeteredManualChanged(boolean enabled) {
+                            @Override public boolean onMeteredManualChanged(boolean enabled) {
                                 meteredManualEnabled.set(enabled);
+                                return true;
                             }
 
-                            @Override public void onLevelChanged(boolean enabled) {
+                            @Override public boolean onLevelChanged(boolean enabled) {
                                 levelEnabled.set(enabled);
+                                return true;
                             }
 
-                            @Override public void onStabilizerChanged(boolean enabled) {
+                            @Override public boolean onStabilizerChanged(boolean enabled) {
                                 stabilizerEnabled.set(enabled);
+                                return true;
                             }
 
-                            @Override public void onWindFilterChanged(boolean enabled) {
+                            @Override public boolean onWindFilterChanged(boolean enabled) {
                                 windFilterEnabled.set(enabled);
+                                return true;
                             }
                         };
 
