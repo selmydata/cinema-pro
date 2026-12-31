@@ -5,12 +5,14 @@ import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.app.Instrumentation;
+import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Environment;
-import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -35,6 +37,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -718,13 +721,19 @@ public final class UiInteractionScreenshotTest {
                     directory.isDirectory() || directory.mkdirs());
             String filename = String.format(Locale.US, "%03d-%s.png",
                     sequence++, safeName(label));
-            File file = new File(directory, filename);
-            try (FileOutputStream output = new FileOutputStream(file)) {
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            try {
                 assertTrue("PNG compression failed for " + filename,
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output));
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, png));
             } finally {
                 bitmap.recycle();
             }
+            byte[] imageBytes = png.toByteArray();
+            File file = new File(directory, filename);
+            try (FileOutputStream output = new FileOutputStream(file)) {
+                output.write(imageBytes);
+            }
+            publishToSharedPictures(filename, "image/png", imageBytes);
             manifest.add(filename + "\t" + label);
         }
 
@@ -736,42 +745,47 @@ public final class UiInteractionScreenshotTest {
             try {
                 assertTrue("Could not create interaction screenshot directory",
                         directory.isDirectory() || directory.mkdirs());
-                try (FileWriter writer = new FileWriter(new File(directory, "index.tsv"))) {
-                    writer.write("file\tinteraction\n");
-                    for (String line : manifest) writer.write(line + "\n");
-                }
-                int pngCount = 0;
-                File[] captures = directory.listFiles();
-                if (captures != null) {
-                    for (File capture : captures) {
-                        if (capture.isFile() && capture.getName().endsWith(".png")) pngCount++;
-                    }
-                }
-                assertTrue("No per-control UI screenshots were created", pngCount > 0);
+                StringBuilder index = new StringBuilder("file\\tinteraction\\n");
+                for (String line : manifest) index.append(line).append('\\n');
+                byte[] indexBytes = index.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-                // Gradle removes the app and test packages after connectedDebugAndroidTest.
-                // Export before this test returns: run-as can still read app-private files,
-                // and the shell redirects the archive into shared storage for adb pull.
-                String command = "mkdir -p /sdcard/Download && "
-                        + "run-as com.selmydata.cinemapro sh -c "
-                        + "'cd files/ci-ui-interactions && tar -cf - .' "
-                        + "2>&1 > /sdcard/Download/cinema-pro-ci-ui-interactions.tar "
-                        + "&& echo CI_INTERACTION_ARCHIVE_EXPORTED";
-                ByteArrayOutputStream result = new ByteArrayOutputStream();
-                ParcelFileDescriptor descriptor =
-                        instrumentation.getUiAutomation().executeShellCommand(command);
-                try (ParcelFileDescriptor.AutoCloseInputStream input =
-                             new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
-                    byte[] buffer = new byte[4096];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) result.write(buffer, 0, count);
+                try (FileOutputStream writer = new FileOutputStream(new File(directory, "index.tsv"))) {
+                    writer.write(indexBytes);
                 }
-                String commandOutput = result.toString("UTF-8");
-                assertTrue("Could not export interaction screenshot archive: " + commandOutput,
-                        commandOutput.contains("CI_INTERACTION_ARCHIVE_EXPORTED"));
+                publishToSharedPictures("index.tsv", "text/tab-separated-values", indexBytes);
             } catch (Exception e) {
                 throw new AssertionError("Could not preserve per-control interaction screenshots", e);
             }
+        }
+
+        /**
+         * Publishes screenshots as app-created MediaStore files. Unlike app-private
+         * storage, these user-visible media files survive Gradle's post-test uninstall,
+         * so the host can pull them after connectedDebugAndroidTest completes.
+         */
+        private void publishToSharedPictures(String filename, String mimeType, byte[] content)
+                throws Exception {
+            Context context = instrumentation.getTargetContext();
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/CinemaPro-CI");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            Uri uri = context.getContentResolver().insert(
+                    MediaStore.Files.getContentUri("external"), values);
+            assertNotNull("MediaStore refused interaction artifact " + filename, uri);
+            try (OutputStream output = context.getContentResolver().openOutputStream(uri, "w")) {
+                assertNotNull("Could not open MediaStore output for " + filename, output);
+                output.write(content);
+                output.flush();
+            }
+
+            ContentValues ready = new ContentValues();
+            ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            int updated = context.getContentResolver().update(uri, ready, null, null);
+            assertTrue("Could not publish MediaStore artifact " + filename, updated > 0);
         }
     }
 }
