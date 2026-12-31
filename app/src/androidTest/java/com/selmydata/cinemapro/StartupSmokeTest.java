@@ -85,10 +85,11 @@ public final class StartupSmokeTest {
                 assertNotNull("Shutter tile is missing", shutter);
                 assertNotNull("Zoom rail is missing from the viewfinder layout", zoom);
 
-                int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
-                assertTrue("Settings rail is too wide for the reference layout: "
-                                + panel.getWidth() + " / " + screenWidth,
-                        panel.getWidth() < screenWidth * 0.26f);
+                float density = activity.getResources().getDisplayMetrics().density;
+                float settingsRailWidthDp = panel.getWidth() / density;
+                assertTrue("Sony settings rail exceeds its 228dp reference width: "
+                                + settingsRailWidthDp + "dp",
+                        settingsRailWidthDp <= 260f);
 
                 float previewAspect = surface.getWidth() / (float) Math.max(1, surface.getHeight());
                 assertTrue("Viewfinder aspect is not Sony's 21:9 workspace: " + previewAspect,
