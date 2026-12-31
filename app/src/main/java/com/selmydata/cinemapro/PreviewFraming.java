@@ -33,29 +33,21 @@ final class PreviewFraming {
     }
 
     /**
-     * Returns the TextureView correction scales after accounting for rotation.
-     * TextureView initially maps its buffer into the view bounds; one axis must
-     * be enlarged to remove that non-uniform stretch and produce a center crop.
+     * Returns {inverseBufferScaleX, inverseBufferScaleY, uniformFillScale}.
+     * TextureView maps the camera buffer into the view bounds before applying
+     * its transform. Undo that non-uniform mapping, rotate the raw buffer, then
+     * uniformly scale it until the viewport is filled (center crop).
      */
-    static float[] centerCropScale(int viewWidth, int viewHeight,
-                                   int streamWidth, int streamHeight,
-                                   int rotationDegrees) {
+    static float[] centerCropParameters(int viewWidth, int viewHeight,
+                                        int streamWidth, int streamHeight) {
         if (viewWidth <= 0 || viewHeight <= 0 || streamWidth <= 0 || streamHeight <= 0) {
-            return new float[]{1f, 1f};
+            return new float[]{1f, 1f, 1f};
         }
-
-        float viewAspect = viewWidth / (float) viewHeight;
-        float streamAspect = streamWidth / (float) streamHeight;
-        float displayedStreamAspect = normalizeDegrees(rotationDegrees) % 180 == 0
-                ? streamAspect : 1f / streamAspect;
-
-        if (viewAspect > displayedStreamAspect + 0.001f) {
-            return new float[]{1f, viewAspect / displayedStreamAspect};
-        }
-        if (displayedStreamAspect > viewAspect + 0.001f) {
-            return new float[]{displayedStreamAspect / viewAspect, 1f};
-        }
-        return new float[]{1f, 1f};
+        float inverseBufferScaleX = streamWidth / (float) viewWidth;
+        float inverseBufferScaleY = streamHeight / (float) viewHeight;
+        float fillScale = Math.max(viewWidth / (float) streamWidth,
+                viewHeight / (float) streamHeight);
+        return new float[]{inverseBufferScaleX, inverseBufferScaleY, fillScale};
     }
 
     static Matrix createCenterCropTransform(int viewWidth, int viewHeight,
@@ -67,11 +59,15 @@ final class PreviewFraming {
         float centerX = viewWidth / 2f;
         float centerY = viewHeight / 2f;
         int rotation = normalizeDegrees(rotationDegrees);
-        transform.setRotate(rotation, centerX, centerY);
+        float[] parameters = centerCropParameters(
+                viewWidth, viewHeight, streamWidth, streamHeight);
 
-        float[] scale = centerCropScale(viewWidth, viewHeight,
-                streamWidth, streamHeight, rotation);
-        transform.postScale(scale[0], scale[1], centerX, centerY);
+        // Matrix post operations left-multiply: final = uniformScale * rotation
+        // * inverseInitialTextureMapping. This produces the standard Camera2
+        // center-crop mapping for both 0/180 and 90/270 degree orientations.
+        transform.setScale(parameters[0], parameters[1], centerX, centerY);
+        transform.postRotate(rotation, centerX, centerY);
+        transform.postScale(parameters[2], parameters[2], centerX, centerY);
         return transform;
     }
 

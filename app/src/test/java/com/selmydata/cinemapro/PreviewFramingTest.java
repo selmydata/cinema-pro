@@ -25,34 +25,45 @@ public final class PreviewFramingTest {
     }
 
     @Test
-    public void centerCropsSixteenByNineIntoSonyTwentyOneByNineViewport() {
-        float[] scale = PreviewFraming.centerCropScale(1124, 481, 1920, 1080, 0);
+    public void sixteenByNineBufferIsUndistortedAndCenterCroppedToWideFinder() {
+        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1920, 1080);
+        float fillScale = Math.max(1124f / 1920f, 481f / 1080f);
 
-        assertEquals(1f, scale[0], EPSILON);
-        assertEquals((1124f / 481f) / (16f / 9f), scale[1], EPSILON);
+        assertEquals(1920f / 1124f, p[0], EPSILON);
+        assertEquals(1080f / 481f, p[1], EPSILON);
+        assertEquals(fillScale, p[2], EPSILON);
+        assertEquals(1f, p[0] * p[2], EPSILON);
+        assertEquals((1124f / 481f) / (16f / 9f), p[1] * p[2], EPSILON);
     }
 
     @Test
-    public void centerCropsFourByThreeIntoSonyTwentyOneByNineViewport() {
-        float[] scale = PreviewFraming.centerCropScale(1124, 481, 1440, 1080, 0);
+    public void fourByThreeBufferIsUndistortedAndCenterCroppedToWideFinder() {
+        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1440, 1080);
+        float fillScale = Math.max(1124f / 1440f, 481f / 1080f);
 
-        assertEquals(1f, scale[0], EPSILON);
-        assertEquals((1124f / 481f) / (4f / 3f), scale[1], EPSILON);
+        assertEquals(fillScale, p[2], EPSILON);
+        assertEquals(1f, p[0] * p[2], EPSILON);
+        assertEquals((1124f / 481f) / (4f / 3f), p[1] * p[2], EPSILON);
     }
 
     @Test
-    public void rotatedPortraitBufferIsFramedAsLandscapeAfterRotation() {
-        float[] scale = PreviewFraming.centerCropScale(1124, 481, 1080, 1920, 90);
+    public void rotatedPortraitBufferUsesUniformFillScaleAfterRotation() {
+        float[] p = PreviewFraming.centerCropParameters(1124, 481, 1080, 1920);
+        float fillScale = Math.max(1124f / 1920f, 481f / 1080f);
 
-        assertEquals(1f, scale[0], EPSILON);
-        assertEquals((1124f / 481f) / (16f / 9f), scale[1], EPSILON);
+        assertEquals(fillScale, p[2], EPSILON);
+        // After a 90-degree rotation, X receives the original Y correction
+        // and Y receives the original X correction.
+        assertEquals((1124f / 481f), p[1] * p[2], EPSILON);
+        assertEquals((481f / 1124f), p[0] * p[2], EPSILON);
     }
 
     @Test
-    public void matchingAspectRatioDoesNotScaleOrCrop() {
-        float[] scale = PreviewFraming.centerCropScale(1120, 480, 2240, 960, 0);
+    public void matchingAspectRatioRequiresNoCorrectionAfterFill() {
+        float[] p = PreviewFraming.centerCropParameters(1120, 480, 2240, 960);
 
-        assertEquals(1f, scale[0], EPSILON);
-        assertEquals(1f, scale[1], EPSILON);
+        assertEquals(0.5f, p[2], EPSILON);
+        assertEquals(1f, p[0] * p[2], EPSILON);
+        assertEquals(1f, p[1] * p[2], EPSILON);
     }
 }
