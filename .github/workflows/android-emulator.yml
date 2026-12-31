@@ -150,7 +150,7 @@ jobs:
             -noaudio \
             -no-boot-anim \
             -accel on \
-            -camera-back virtualscene \
+            -camera-back emulated \
             -camera-front emulated \
             > "$EMULATOR_LOG" 2>&1 < /dev/null &
           echo "$!" > "$EMULATOR_PID_FILE"
@@ -207,8 +207,8 @@ jobs:
           grep -F "Success" <<< "$INSTALL_OUTPUT"
           timeout 15s adb -s "$ANDROID_SERIAL" shell pm path com.selmydata.cinemapro | grep -F "package:"
 
-          timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1920x864
-          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 320
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 1536x691
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 240
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system font_scale 1.0
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system accelerometer_rotation 0
           timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system user_rotation 1
@@ -242,9 +242,15 @@ jobs:
           for attempt in 1 2 3; do
             echo "Screenshot capture attempt $attempt/3"
             rm -f "$SCREENSHOT"
-            timeout 60s adb -s "$ANDROID_SERIAL" shell rm -f "$DEVICE_SCREENSHOT" || true
-            if timeout 60s adb -s "$ANDROID_SERIAL" shell screencap -p "$DEVICE_SCREENSHOT" \
-                && timeout 60s adb -s "$ANDROID_SERIAL" pull "$DEVICE_SCREENSHOT" "$SCREENSHOT"; then
+            timeout 10s adb -s "$ANDROID_SERIAL" shell rm -f "$DEVICE_SCREENSHOT" || true
+            CAPTURE_STATUS=0
+            timeout 25s adb -s "$ANDROID_SERIAL" shell screencap -p "$DEVICE_SCREENSHOT" || CAPTURE_STATUS=$?
+            echo "Device screencap exit status: $CAPTURE_STATUS"
+            if [[ "$CAPTURE_STATUS" == "0" ]]; then
+              timeout 25s adb -s "$ANDROID_SERIAL" shell ls -l "$DEVICE_SCREENSHOT" || true
+              timeout 25s adb -s "$ANDROID_SERIAL" pull "$DEVICE_SCREENSHOT" "$SCREENSHOT" || true
+            fi
+            if [[ -s "$SCREENSHOT" ]]; then
               if python3 - "$SCREENSHOT" <<'PY'
           import struct
           import sys
