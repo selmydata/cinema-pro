@@ -136,7 +136,7 @@ final class CameraParameters {
         float adjustedGreen = safeGreen;
         float adjustedBlue = safeBlue / tintFactor;
         float minimum = Math.min(adjustedRed, Math.min(adjustedGreen, adjustedBlue));
-        float normalization = minimum < 1f ? 1f / minimum : 1f;
+        float normalization = 1f / minimum;
 
         return new float[]{
                 clampGain(adjustedRed * normalization),

@@ -1770,8 +1770,10 @@ public final class MainActivity extends Activity {
             // session is being released. A stale callback must never start a recorder.
             if (!activityResumed || !recordingStarting
                     || request != recordingStartGeneration) {
-                if (request == recordingStartGeneration) recordingStarting = false;
-                if (activityResumed && !recording && !recordingStarting) startSelectedPreview();
+                if (request == recordingStartGeneration) {
+                    recordingStarting = false;
+                    if (activityResumed && !recording) startSelectedPreview();
+                }
                 return;
             }
             videoRecorder.start(selected, preview, recordingSize, recordingFps, highSpeed,
