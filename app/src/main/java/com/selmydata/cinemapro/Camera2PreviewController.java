@@ -475,21 +475,30 @@ final class Camera2PreviewController implements AutoCloseable {
         updateRepeatingRequest();
     }
 
-    void focusAt(float x, float y, int viewWidth, int viewHeight) {
+    void focusAt(float x, float y, int viewWidth, int viewHeight,
+                 int relativeRotationDegrees) {
+        final int requestGeneration = generation;
         worker.post(() -> {
-            if (closed || session == null
+            if (closed || requestGeneration != generation || session == null
                     || session instanceof CameraConstrainedHighSpeedCaptureSession
                     || device == null || previewRequest == null
                     || activeArray == null || maxAfRegions <= 0
-                    || viewWidth <= 0 || viewHeight <= 0) return;
+                    || viewWidth <= 0 || viewHeight <= 0
+                    || afMode == CaptureRequest.CONTROL_AF_MODE_OFF
+                    || manualFocusDiopters != null) return;
             Rect visibleSensorRegion = currentCropRegion();
             if (visibleSensorRegion == null) return;
-            visibleSensorRegion = centerCropToAspect(visibleSensorRegion,
-                    viewWidth / (float) viewHeight);
+            boolean quarterTurn = Math.abs(relativeRotationDegrees % 180) == 90;
+            float sensorAspect = quarterTurn
+                    ? viewHeight / (float) viewWidth
+                    : viewWidth / (float) viewHeight;
+            visibleSensorRegion = centerCropToAspect(visibleSensorRegion, sensorAspect);
+            float[] sensorPoint = PreviewFraming.mapViewToSensorCoordinates(
+                    x, y, viewWidth, viewHeight, relativeRotationDegrees);
             int sensorX = visibleSensorRegion.left
-                    + Math.round((x / viewWidth) * visibleSensorRegion.width());
+                    + Math.round(sensorPoint[0] * visibleSensorRegion.width());
             int sensorY = visibleSensorRegion.top
-                    + Math.round((y / viewHeight) * visibleSensorRegion.height());
+                    + Math.round(sensorPoint[1] * visibleSensorRegion.height());
             int halfWidth = Math.max(32, activeArray.width() / 12);
             int halfHeight = Math.max(32, activeArray.height() / 12);
             int left = Math.max(activeArray.left, sensorX - halfWidth);
@@ -523,16 +532,18 @@ final class Camera2PreviewController implements AutoCloseable {
                         CaptureRequest.CONTROL_AF_TRIGGER_START);
                 session.capture(trigger.build(), null, worker);
                 worker.postDelayed(() -> {
-                    if (closed || session == null || previewRequest == null) return;
+                    if (closed || requestGeneration != generation
+                            || session == null || previewRequest == null) return;
                     try {
                         previewRequest.set(CaptureRequest.CONTROL_AF_TRIGGER,
                                 CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
                         applyRepeatingRequest(previewRequest.build());
-                    } catch (CameraAccessException | IllegalStateException ignored) {}
-                }, 180L);
+                    } catch (CameraAccessException | IllegalStateException e) {
+                        error(activeListener, "Focus update failed: " + e.getMessage());
+                    }
+                }, 700);
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
-                Listener listener = activeListener;
-                if (listener != null) error(listener, "Touch focus failed: " + e.getMessage());
+                error(activeListener, "Focus update failed: " + e.getMessage());
             }
         });
     }

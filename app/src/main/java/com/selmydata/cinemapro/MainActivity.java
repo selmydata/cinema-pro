@@ -240,8 +240,14 @@ public final class MainActivity extends Activity {
                 if (rect == null) {
                     previewController.clearFocus();
                 } else {
+                    int displayRotationDegrees = PreviewFraming.surfaceRotationToDegrees(
+                            getWindowManager().getDefaultDisplay().getRotation());
+                    int relativeRotationDegrees = PreviewFraming.relativeRotationDegrees(
+                            actualPreviewSensorOrientation, displayRotationDegrees,
+                            actualPreviewFrontFacing);
                     previewController.focusAt(rect.exactCenterX(), rect.exactCenterY(),
-                            touchFocusView.getWidth(), touchFocusView.getHeight());
+                            touchFocusView.getWidth(), touchFocusView.getHeight(),
+                            relativeRotationDegrees);
                 }
             });
         }

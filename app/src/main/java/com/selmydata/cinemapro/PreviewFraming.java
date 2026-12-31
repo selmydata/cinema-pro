@@ -54,6 +54,30 @@ final class PreviewFraming {
         return new float[]{inverseBufferScaleX, inverseBufferScaleY, fillScale};
     }
 
+    /**
+     * Inverts the rotation applied to the preview transform. The current preview
+     * is not mirrored for front-facing cameras, so this mapping deliberately
+     * mirrors only the actual display rotation and not the camera facing.
+     */
+    static float[] mapViewToSensorCoordinates(float viewX, float viewY,
+                                               int viewWidth, int viewHeight,
+                                               int rotationDegrees) {
+        if (viewWidth <= 0 || viewHeight <= 0) return new float[]{0.5f, 0.5f};
+        float x = Math.max(0f, Math.min(1f, viewX / (float) viewWidth));
+        float y = Math.max(0f, Math.min(1f, viewY / (float) viewHeight));
+        int rotation = normalizeDegrees(rotationDegrees);
+        switch (rotation) {
+            case 90:
+                return new float[]{y, 1f - x};
+            case 180:
+                return new float[]{1f - x, 1f - y};
+            case 270:
+                return new float[]{1f - y, x};
+            default:
+                return new float[]{x, y};
+        }
+    }
+
     static Matrix createCenterCropTransform(int viewWidth, int viewHeight,
                                              int streamWidth, int streamHeight,
                                              int rotationDegrees) {
