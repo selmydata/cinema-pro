@@ -9,6 +9,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Environment;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
@@ -29,7 +30,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.util.ArrayList;
@@ -42,8 +45,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Exercises the visible Sony-style workspace controls and saves a separate
  * full-device screenshot for each opened control and each selectable option.
  *
- * Screenshots are written under the target app's external files directory so
- * CI can pull them with adb even when an assertion fails part-way through.
+ * Screenshots are written under the target app's private files directory.
+ * Before instrumentation exits and Android removes its test-installed packages,
+ * the collector exports a tar archive to shared storage for the CI runner.
  */
 @RunWith(AndroidJUnit4.class)
 public final class UiInteractionScreenshotTest {
@@ -730,13 +734,36 @@ public final class UiInteractionScreenshotTest {
 
         void finish() {
             try {
-                if (!directory.isDirectory()) directory.mkdirs();
+                assertTrue("Could not create interaction screenshot directory",
+                        directory.isDirectory() || directory.mkdirs());
                 try (FileWriter writer = new FileWriter(new File(directory, "index.tsv"))) {
                     writer.write("file\tinteraction\n");
                     for (String line : manifest) writer.write(line + "\n");
                 }
-            } catch (Exception ignored) {
-                // Preserve the original instrumentation failure if writing the index fails.
+
+                // Gradle removes the target APK after connectedDebugAndroidTest.
+                // Export while the package is still installed: run-as reads the
+                // app-private files, while the outer shell redirects the archive
+                // into shared storage that remains available after test cleanup.
+                String command = "mkdir -p /sdcard/Download && "
+                        + "run-as com.selmydata.cinemapro sh -c "
+                        + "'cd files/ci-ui-interactions && tar -cf - .' "
+                        + "2>&1 > /sdcard/Download/cinema-pro-ci-ui-interactions.tar "
+                        + "&& echo CI_INTERACTION_ARCHIVE_EXPORTED";
+                StringBuilder output = new StringBuilder();
+                try (ParcelFileDescriptor descriptor =
+                             instrumentation.getUiAutomation().executeShellCommand(command);
+                     FileInputStream input = new FileInputStream(descriptor.getFileDescriptor());
+                     ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[4096];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
+                    output.append(bytes.toString("UTF-8"));
+                }
+                assertTrue("Could not export interaction screenshot archive: " + output,
+                        output.toString().contains("CI_INTERACTION_ARCHIVE_EXPORTED"));
+            } catch (Exception e) {
+                throw new AssertionError("Could not preserve per-control interaction screenshots", e);
             }
         }
     }
