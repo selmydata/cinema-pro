@@ -732,6 +732,7 @@ public final class UiInteractionScreenshotTest {
             try (FileOutputStream output = new FileOutputStream(file)) {
                 output.write(imageBytes);
             }
+            publishToSharedPictures(filename, "image/png", imageBytes);
             manifest.add(filename + "\t" + label);
         }
 
@@ -745,70 +746,51 @@ public final class UiInteractionScreenshotTest {
                         directory.isDirectory() || directory.mkdirs());
                 StringBuilder index = new StringBuilder("file\tinteraction\n");
                 for (String line : manifest) index.append(line).append('\n');
-                try (FileOutputStream writer =
-                             new FileOutputStream(new File(directory, "index.tsv"))) {
-                    writer.write(index.toString().getBytes(
-                            java.nio.charset.StandardCharsets.UTF_8));
-                }
+                byte[] indexBytes = index.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-                int pngCount = 0;
-                File[] captures = directory.listFiles();
-                if (captures != null) {
-                    for (File file : captures) {
-                        if (file.isFile() && file.getName().endsWith(".png")) pngCount++;
-                    }
+                try (FileOutputStream writer = new FileOutputStream(new File(directory, "index.tsv"))) {
+                    writer.write(indexBytes);
                 }
-                assertTrue("No per-control UI screenshots were generated", pngCount > 0);
-
-                // Publish one ZIP instead of one MediaStore record per image. This
-                // keeps capture quick while leaving a single ADB-readable artifact
-                // after Gradle removes the instrumentation and target APKs.
-                ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
-                try (java.util.zip.ZipOutputStream zip =
-                             new java.util.zip.ZipOutputStream(zipBytes)) {
-                    for (File file : captures) {
-                        if (!file.isFile()) continue;
-                        zip.putNextEntry(new java.util.zip.ZipEntry(file.getName()));
-                        try (FileInputStream input = new FileInputStream(file)) {
-                            byte[] buffer = new byte[8192];
-                            int count;
-                            while ((count = input.read(buffer)) != -1) {
-                                zip.write(buffer, 0, count);
-                            }
-                        }
-                        zip.closeEntry();
-                    }
-                }
-                publishInteractionArchive(zipBytes.toByteArray());
+                publishToSharedPictures("index.tsv", "text/tab-separated-values", indexBytes);
             } catch (Exception e) {
                 throw new AssertionError("Could not preserve per-control interaction screenshots", e);
             }
         }
 
-        private void publishInteractionArchive(byte[] archive) throws Exception {
-            assertTrue("Interaction screenshot ZIP is empty", archive.length > 0);
+        /**
+         * Publishes screenshots as app-created MediaStore files. Unlike app-private
+         * storage, these user-visible media files survive Gradle's post-test uninstall,
+         * so the host can pull them after connectedDebugAndroidTest completes.
+         */
+        private void publishToSharedPictures(String filename, String mimeType, byte[] content)
+                throws Exception {
             Context context = instrumentation.getTargetContext();
+            boolean imageArtifact = mimeType.startsWith("image/");
             ContentValues values = new ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME,
-                    "cinema-pro-ui-interactions.zip");
-            values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + "/CinemaPro-CI");
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, imageArtifact
+                    ? Environment.DIRECTORY_PICTURES + "/CinemaPro-CI"
+                    : Environment.DIRECTORY_DOWNLOADS + "/CinemaPro-CI");
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
 
-            Uri uri = context.getContentResolver().insert(
-                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            assertNotNull("MediaStore refused interaction screenshot ZIP", uri);
+            // MediaStore.Files restricts primary directories to Download/Documents.
+            // Use the media-specific collections for Pictures and Downloads.
+            Uri collection = imageArtifact
+                    ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            Uri uri = context.getContentResolver().insert(collection, values);
+            assertNotNull("MediaStore refused interaction artifact " + filename, uri);
             try (OutputStream output = context.getContentResolver().openOutputStream(uri, "w")) {
-                assertNotNull("Could not open MediaStore output for interaction ZIP", output);
-                output.write(archive);
+                assertNotNull("Could not open MediaStore output for " + filename, output);
+                output.write(content);
                 output.flush();
             }
 
             ContentValues ready = new ContentValues();
             ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
             int updated = context.getContentResolver().update(uri, ready, null, null);
-            assertTrue("Could not publish interaction screenshot ZIP", updated > 0);
+            assertTrue("Could not publish MediaStore artifact " + filename, updated > 0);
         }
     }
 }
