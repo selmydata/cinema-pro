@@ -265,7 +265,8 @@ public final class UiInteractionScreenshotTest {
         AtomicInteger rowCount = new AtomicInteger(0);
         scenario.onActivity(activity -> {
             View overlay = settingOverlay(activity);
-            View content = overlay == null ? null : overlay.findViewById(R.id.custom_content);
+            ViewGroup content = overlay == null ? null
+                    : overlay.findViewById(R.id.custom_content);
             ViewGroup root = content != null && content.getChildCount() > 0
                     && content.getChildAt(0) instanceof ViewGroup
                     ? (ViewGroup) content.getChildAt(0) : null;
