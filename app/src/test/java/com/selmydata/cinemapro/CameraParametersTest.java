@@ -34,10 +34,26 @@ public final class CameraParametersTest {
     }
 
     @Test
-    public void tintBalancesRedAndBlueAroundTheGreenChannel() {
+    public void positiveTintPreservesARealBlueChannelAdjustment() {
         float[] gains = CameraParameters.normalizeWhiteBalanceGains(100f, 100f, 100f, 20);
-        assertEquals(1.2f, gains[0], 0.001f);
+        assertEquals(1.44f, gains[0], 0.001f);
+        assertEquals(1.2f, gains[1], 0.001f);
+        assertEquals(1f, gains[2], 0.001f);
+    }
+
+    @Test
+    public void negativeTintMovesTheBalanceInTheOppositeDirection() {
+        float[] gains = CameraParameters.normalizeWhiteBalanceGains(100f, 100f, 100f, -20);
+        assertEquals(1f, gains[0], 0.001f);
+        assertEquals(1.25f, gains[1], 0.001f);
+        assertEquals(1.5625f, gains[2], 0.001f);
+    }
+
+    @Test
+    public void invalidWhiteBalanceChannelFallsBackToNeutralGain() {
+        float[] gains = CameraParameters.normalizeWhiteBalanceGains(Float.NaN, 1f, 1f, 0);
+        assertEquals(1f, gains[0], 0.001f);
         assertEquals(1f, gains[1], 0.001f);
-        assertEquals(1f / 1.2f < 1f ? 1f : 1f / 1.2f, gains[2], 0.001f);
+        assertEquals(1f, gains[2], 0.001f);
     }
 }

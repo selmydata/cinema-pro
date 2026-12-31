@@ -127,13 +127,30 @@ final class CameraParameters {
     }
 
     static float[] normalizeWhiteBalanceGains(float red, float green, float blue, float tint) {
-        float minimum = Math.max(1f, Math.min(red, Math.min(green, blue)));
+        float safeRed = positiveFiniteOrOne(red);
+        float safeGreen = positiveFiniteOrOne(green);
+        float safeBlue = positiveFiniteOrOne(blue);
         float tintFactor = Math.max(0.75f, Math.min(1.25f, 1f + tint / 100f));
+
+        float adjustedRed = safeRed * tintFactor;
+        float adjustedGreen = safeGreen;
+        float adjustedBlue = safeBlue / tintFactor;
+        float minimum = Math.min(adjustedRed, Math.min(adjustedGreen, adjustedBlue));
+        float normalization = minimum < 1f ? 1f / minimum : 1f;
+
         return new float[]{
-                Math.max(1f, Math.min(8f, (red / minimum) * tintFactor)),
-                Math.max(1f, Math.min(8f, green / minimum)),
-                Math.max(1f, Math.min(8f, (blue / minimum) / tintFactor))
+                clampGain(adjustedRed * normalization),
+                clampGain(adjustedGreen * normalization),
+                clampGain(adjustedBlue * normalization)
         };
+    }
+
+    private static float positiveFiniteOrOne(float value) {
+        return Float.isFinite(value) && value > 0f ? value : 1f;
+    }
+
+    private static float clampGain(float value) {
+        return Math.max(1f, Math.min(8f, value));
     }
 
     static long frameDurationNs(long exposureTimeNs, Range<Integer> fpsRange) {

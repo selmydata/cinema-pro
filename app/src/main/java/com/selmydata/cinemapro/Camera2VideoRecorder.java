@@ -65,6 +65,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private Range<Integer> requestedFpsRange;
     private boolean highSpeedRecording;
     private boolean requestedNoiseSuppression;
+    private boolean requestedAudioEnabled = true;
     private int requestedAudioDeviceId = -1;
     private String requestedProjectName = "Cinema Pro";
     private final Runnable audioLevelPoll = new Runnable() {
@@ -103,7 +104,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     void start(CameraController.LensCandidate lens, TextureView view,
                Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
                CameraParameters cameraParameters, boolean noiseSuppression,
-               int audioDeviceId, String projectName, Listener listener) {
+               boolean audioEnabled, int audioDeviceId, String projectName, Listener listener) {
         if (closed || stopping || recording || preparing) return;
         preparing = true;
         this.listener = listener;
@@ -111,6 +112,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         requestedFpsRange = fpsRange;
         requestedCameraParameters = cameraParameters;
         requestedNoiseSuppression = noiseSuppression;
+        requestedAudioEnabled = audioEnabled;
         requestedAudioDeviceId = audioDeviceId;
         requestedProjectName = safeFolderName(projectName);
         highSpeedRecording = highSpeed && !lens.physical
@@ -171,10 +173,12 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
             texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
             previewSurface = new Surface(texture);
-            AudioDeviceInfo preferredInput = findPreferredInput(requestedAudioDeviceId);
+            AudioDeviceInfo preferredInput = requestedAudioEnabled
+                    ? findPreferredInput(requestedAudioDeviceId) : null;
             recorder = createRecorder(size, outputFile,
                     requestedFpsRange == null ? 30 : requestedFpsRange.getUpper(),
-                    orientationHint, preferredInput, requestedNoiseSuppression);
+                    orientationHint, preferredInput, requestedNoiseSuppression,
+                    requestedAudioEnabled);
             recorderSurface = recorder.getSurface();
 
             manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
@@ -220,15 +224,18 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     private MediaRecorder createRecorder(Size size, File file, int frameRate,
                                          int orientationHint, AudioDeviceInfo preferredInput,
-                                         boolean voiceProcessedInput) throws IOException {
+                                         boolean voiceProcessedInput, boolean audioEnabled)
+            throws IOException {
         MediaRecorder value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 ? new MediaRecorder(appContext) : new MediaRecorder();
-        value.setAudioSource(voiceProcessedInput
-                ? MediaRecorder.AudioSource.VOICE_COMMUNICATION
-                : MediaRecorder.AudioSource.CAMCORDER);
-        if (preferredInput != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                && !value.setPreferredDevice(preferredInput)) {
-            postAudioProcessingWarning("The selected microphone could not be applied; using the system default.");
+        if (audioEnabled) {
+            value.setAudioSource(voiceProcessedInput
+                    ? MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                    : MediaRecorder.AudioSource.CAMCORDER);
+            if (preferredInput != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    && !value.setPreferredDevice(preferredInput)) {
+                postAudioProcessingWarning("The selected microphone could not be applied; using the system default.");
+            }
         }
         value.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         value.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
@@ -239,9 +246,11 @@ final class Camera2VideoRecorder implements AutoCloseable {
         value.setVideoFrameRate(frameRate);
         value.setVideoSize(size.getWidth(), size.getHeight());
         value.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
-        value.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-        value.setAudioEncodingBitRate(192_000);
-        value.setAudioSamplingRate(48_000);
+        if (audioEnabled) {
+            value.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            value.setAudioEncodingBitRate(192_000);
+            value.setAudioSamplingRate(48_000);
+        }
         value.setOrientationHint(orientationHint);
         value.setOnErrorListener((failedRecorder, what, extra) -> worker.post(() -> {
             if (closed || stopping || failedRecorder != recorder) return;
@@ -305,7 +314,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
                     preparing = false;
                     recording = true;
                     worker.removeCallbacks(audioLevelPoll);
-                    worker.post(audioLevelPoll);
+                    if (requestedAudioEnabled) worker.post(audioLevelPoll);
                     postStarted(outputFile);
                 } catch (Exception e) {
                     fail("Could not start video stream: " + e.getMessage());
@@ -450,6 +459,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         if (deleteIncomplete && outputFile != null) outputFile.delete();
         outputFile = null;
         requestedCameraParameters = null;
+        requestedAudioEnabled = false;
     }
 
     private void postStarted(File file) {

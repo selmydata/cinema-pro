@@ -172,6 +172,7 @@ public final class MainActivity extends Activity {
     private boolean started;
     private boolean recording;
     private boolean recordingStarting;
+    private long recordingStartGeneration;
     private boolean recordingPresentationActive;
     private boolean activityResumed;
     private boolean tilesReady;
@@ -1717,7 +1718,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (recordingStarting) {
-            toast("Camera is preparing the recording session");
+            cancelRecordingStart();
             return;
         }
         if (selected == null || preview == null || !preview.isAvailable()) {
@@ -1729,12 +1730,35 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, RECORD_PERMISSION);
             return;
         }
-        startVideoRecording();
+        startVideoRecording(true);
     }
 
-    private void startVideoRecording() {
+    private void cancelRecordingStart() {
+        if (!recordingStarting) return;
+        recordingStarting = false;
+        recordingStartGeneration++;
+        if (videoRecorder != null && videoRecorder.isBusy()) {
+            videoRecorder.stop();
+        }
+        setRecordingPresentation(false);
+        if (recordButton != null) {
+            recordButton.setImageResource(R.drawable.cine_rec_start_rec_button);
+        }
+        if (audioLevelWidget != null) audioLevelWidget.clearAudioLevel();
+        if (activityResumed && (videoRecorder == null || !videoRecorder.isBusy())) {
+            startSelectedPreview();
+        }
+        toast("Recording setup cancelled");
+    }
+
+    private void startVideoRecording(boolean audioEnabled) {
         if (selected == null || videoRecorder == null || recordingStarting || recording) return;
+        if (videoRecorder.isBusy()) {
+            toast("Camera is still finishing the previous recording");
+            return;
+        }
         recordingStarting = true;
+        final long request = ++recordingStartGeneration;
 
         Size recordingSize = selectedPreviewSize;
         Range<Integer> recordingFps = selectedFpsRange;
@@ -1742,17 +1766,23 @@ public final class MainActivity extends Activity {
         boolean highSpeed = selectedHighSpeedOption != null;
         CameraParameters cameraParameters = previewController.snapshotParameters();
         previewController.stopPreview(() -> {
-            // Activity can be backgrounded while the preview session is being released.
-            // Do not start a new recorder after onPause has cancelled this request.
-            if (!activityResumed || !recordingStarting) {
-                recordingStarting = false;
-                if (activityResumed) startSelectedPreview();
+            // Activity can be backgrounded or the user can cancel while the preview
+            // session is being released. A stale callback must never start a recorder.
+            if (!activityResumed || !recordingStarting
+                    || request != recordingStartGeneration) {
+                if (request == recordingStartGeneration) recordingStarting = false;
+                if (activityResumed && !recording && !recordingStarting) startSelectedPreview();
                 return;
             }
             videoRecorder.start(selected, preview, recordingSize, recordingFps, highSpeed,
-                    cameraParameters, windFilterEnabled, selectedAudioInputDeviceId,
-                    getProjectName(), new Camera2VideoRecorder.Listener() {
+                    cameraParameters, windFilterEnabled, audioEnabled,
+                    selectedAudioInputDeviceId, getProjectName(),
+                    new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
+                if (request != recordingStartGeneration) {
+                    if (activityResumed && !recording && !recordingStarting) startSelectedPreview();
+                    return;
+                }
                 recordingStarting = false;
                 recording = true;
                 recordingStartElapsed = SystemClock.elapsedRealtime();
@@ -1768,6 +1798,10 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onStopped(File output) {
+                if (request != recordingStartGeneration) {
+                    if (activityResumed && !recording && !recordingStarting) startSelectedPreview();
+                    return;
+                }
                 recordingStarting = false;
                 recording = false;
                 uiHandler.removeCallbacks(timecodeRunnable);
@@ -1782,12 +1816,18 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onAudioLevel(float normalized) {
-                if (audioLevelWidget != null) audioLevelWidget.setAudioLevel(normalized);
+                if (request == recordingStartGeneration && audioLevelWidget != null) {
+                    audioLevelWidget.setAudioLevel(normalized);
+                }
             }
             @Override public void onAudioProcessingWarning(String message) {
-                toast(message);
+                if (request == recordingStartGeneration) toast(message);
             }
             @Override public void onError(String message) {
+                if (request != recordingStartGeneration) {
+                    if (activityResumed && !recording && !recordingStarting) startSelectedPreview();
+                    return;
+                }
                 recordingStarting = false;
                 recording = false;
                 uiHandler.removeCallbacks(timecodeRunnable);
@@ -2006,9 +2046,10 @@ public final class MainActivity extends Activity {
 
         } else if (requestCode == RECORD_PERMISSION && results.length > 0
                 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            startVideoRecording();
+            startVideoRecording(true);
         } else if (requestCode == RECORD_PERMISSION) {
-            toast("Microphone permission is required for video recording");
+            toast("Microphone permission denied; recording video without audio");
+            startVideoRecording(false);
         }
     }
 
@@ -2048,10 +2089,12 @@ public final class MainActivity extends Activity {
             try { unregisterReceiver(batteryReceiver); } catch (IllegalArgumentException ignored) {}
             batteryReceiverRegistered = false;
         }
+        if (recordingStarting) {
+            recordingStarting = false;
+            recordingStartGeneration++;
+        }
         if (videoRecorder != null && videoRecorder.isBusy()) {
             videoRecorder.stop();
-        } else if (recordingStarting) {
-            recordingStarting = false;
         }
         if (previewController != null) previewController.stopPreview();
         super.onPause();
