@@ -2489,6 +2489,9 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         activityResumed = true;
+        if (spiritLevelView instanceof SpiritLevelView) {
+            ((SpiritLevelView) spiritLevelView).setActive(true);
+        }
         if (recording) {
             uiHandler.removeCallbacks(timecodeRunnable);
             uiHandler.post(timecodeRunnable);
@@ -2507,6 +2510,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         activityResumed = false;
+        if (spiritLevelView instanceof SpiritLevelView) {
+            ((SpiritLevelView) spiritLevelView).setActive(false);
+        }
         uiHandler.removeCallbacks(timecodeRunnable);
         if (batteryReceiverRegistered) {
             try { unregisterReceiver(batteryReceiver); } catch (IllegalArgumentException ignored) {}

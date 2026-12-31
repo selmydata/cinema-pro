@@ -71,8 +71,18 @@ public final class SpiritLevelView extends LinearLayout implements SensorEventLi
         updateSensorRegistration();
     }
 
+    private boolean hostActive;
+
+    /** Controls sensor use from the hosting Activity lifecycle. */
+    public void setActive(boolean active) {
+        if (hostActive == active) return;
+        hostActive = active;
+        updateSensorRegistration();
+    }
+
     private void updateSensorRegistration() {
-        boolean shouldRegister = isShown() && sensorManager != null && rotationSensor != null;
+        boolean shouldRegister = hostActive && isShown()
+                && sensorManager != null && rotationSensor != null;
         if (shouldRegister && !sensorRegistered) {
             sensorRegistered = sensorManager.registerListener(
                     this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
