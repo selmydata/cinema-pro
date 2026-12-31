@@ -38,6 +38,37 @@ public final class ExposureTimingTest {
     }
 
     @Test
+    public void shutterOptionsStayWithinTheSelectedThirtyFpsFrame() {
+        java.util.List<Long> values = ExposureTiming.supportedShutterDurationsNs(
+                1_000L, 1_000_000_000L, 30);
+        org.junit.Assert.assertTrue(values.contains(33_333_333L));
+        org.junit.Assert.assertFalse(values.contains(41_666_667L));
+    }
+
+    @Test
+    public void shutterOptionsAllowOneSixtiethAtSixtyFps() {
+        java.util.List<Long> values = ExposureTiming.supportedShutterDurationsNs(
+                1_000L, 1_000_000_000L, 60);
+        org.junit.Assert.assertTrue(values.contains(16_666_667L));
+        org.junit.Assert.assertFalse(values.contains(20_000_000L));
+    }
+
+    @Test
+    public void shutterOptionsUseSensorBoundaryWhenNoStandardFits() {
+        java.util.List<Long> values = ExposureTiming.supportedShutterDurationsNs(
+                3_000_000L, 6_000_000L, 60);
+        assertEquals(1, values.size());
+        assertEquals(6_000_000L, values.get(0).longValue());
+    }
+
+    @Test
+    public void shutterOptionsAreEmptyWhenSensorMinimumExceedsFrameLimit() {
+        java.util.List<Long> values = ExposureTiming.supportedShutterDurationsNs(
+                40_000_000L, 1_000_000_000L, 30);
+        assertEquals(0, values.size());
+    }
+
+    @Test
     public void rejectsInvalidRangesAndFrameRates() {
         assertEquals(-1L, ExposureTiming.adaptForFrameRate(10 * MS, 1_000L, 100L, 30));
         assertEquals(-1L, ExposureTiming.adaptForFrameRate(10 * MS, 1_000L, 100 * MS, 0));

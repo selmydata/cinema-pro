@@ -556,6 +556,7 @@ public final class MainActivity extends Activity {
                     selectedHighSpeedOption == null ? null : selectedHighSpeedOption.size,
                     selectedFpsRange, restartPreview);
         }
+        adaptActiveManualExposureForFrameRate(selectedFpsRange);
         configureZoomControl();
         pinchZoomRatio = state.zoomRatio;
         if (finderOverlayViews != null && finderOverlayViews.zoom instanceof ZoomView) {
@@ -1067,6 +1068,7 @@ public final class MainActivity extends Activity {
                 selectedHighSpeedOption = null;
                 selectedFpsRange = selectedRange;
                 previewController.setTargetFpsRange(selectedFpsRange);
+                adaptActiveManualExposureForFrameRate(selectedFpsRange);
             }
             updateCaptureControlAvailability();
             updateProjectTileValues();
@@ -1186,6 +1188,10 @@ public final class MainActivity extends Activity {
                 isoTile.setValue("AUTO");
                 shutterTile.setValue("AUTO");
             } else {
+                if (!constrainManualExposureToCurrentFrameRate()) {
+                    toast("Manual exposure cannot fit within the selected project frame rate");
+                    return;
+                }
                 manualIso = values.get(index);
                 manualExposureActive = true;
                 previewController.setManualExposure(manualIso, manualExposureNs);
@@ -1200,19 +1206,22 @@ public final class MainActivity extends Activity {
         if (capabilities == null || rejectManualControlDuringHighSpeed()
                 || !capabilities.supportsManualExposure()) return;
         Range<Long> range = capabilities.exposureTimeRange;
-        long[] standards = {125_000L, 250_000L, 500_000L, 1_000_000L,
-                2_000_000L, 4_000_000L, 8_000_000L, 16_666_667L,
-                20_000_000L, 33_333_333L, 41_666_667L, 66_666_667L,
-                100_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L};
+        int fps = selectedFpsRange == null ? 30 : selectedFpsRange.getUpper();
+        List<Long> supportedShutters = ExposureTiming.supportedShutterDurationsNs(
+                range.getLower(), range.getUpper(), fps);
+        if (manualExposureActive && manualExposureNs > 0L
+                && manualExposureNs <= ExposureTiming.frameLimitNs(fps)
+                && !supportedShutters.contains(manualExposureNs)) {
+            supportedShutters.add(manualExposureNs);
+            supportedShutters.sort(Long::compare);
+        }
         List<Long> values = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         values.add(-1L);
         labels.add("Auto");
-        for (long value : standards) {
-            if (value >= range.getLower() && value <= range.getUpper()) {
-                values.add(value);
-                labels.add(formatShutterAngle(value));
-            }
+        for (long value : supportedShutters) {
+            values.add(value);
+            labels.add(formatShutterAngle(value));
         }
         int current = values.indexOf(manualExposureNs);
         if (!manualExposureActive || current < 0) current = 0;
@@ -1233,6 +1242,43 @@ public final class MainActivity extends Activity {
                 updateMeteredManualProgress();
             }
         });
+    }
+
+    private boolean constrainManualExposureToCurrentFrameRate() {
+        if (capabilities == null || capabilities.exposureTimeRange == null) return false;
+        Range<Long> range = capabilities.exposureTimeRange;
+        int fps = selectedFpsRange == null ? 30 : selectedFpsRange.getUpper();
+        long adjusted = ExposureTiming.adaptForFrameRate(manualExposureNs,
+                range.getLower(), range.getUpper(), fps);
+        if (adjusted <= 0L) return false;
+        if (adjusted != manualExposureNs) {
+            manualExposureNs = adjusted;
+            if (shutterTile != null) shutterTile.setValue(formatExposure(manualExposureNs));
+        }
+        return true;
+    }
+
+    private void adaptActiveManualExposureForFrameRate(Range<Integer> fpsRange) {
+        if (!manualExposureActive || capabilities == null
+                || capabilities.exposureTimeRange == null || previewController == null) return;
+        int fps = fpsRange == null ? 30 : fpsRange.getUpper();
+        Range<Long> range = capabilities.exposureTimeRange;
+        long adjusted = ExposureTiming.adaptForFrameRate(manualExposureNs,
+                range.getLower(), range.getUpper(), fps);
+        if (adjusted <= 0L) {
+            manualExposureActive = false;
+            previewController.setAutoExposure();
+            if (isoTile != null) isoTile.setValue("AUTO");
+            if (shutterTile != null) shutterTile.setValue("AUTO");
+            toast("Manual shutter is unavailable at " + fps + " FPS; exposure returned to AUTO");
+            return;
+        }
+        if (adjusted != manualExposureNs) {
+            manualExposureNs = adjusted;
+            previewController.setManualExposure(manualIso, manualExposureNs);
+            if (shutterTile != null) shutterTile.setValue(formatExposure(manualExposureNs));
+            toast("Manual shutter adjusted to fit " + fps + " FPS");
+        }
     }
 
     private String formatShutterAngle(long exposureNs) {
