@@ -198,6 +198,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Configure emulator to Honor X6 display profile
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm size 720x1600
+          timeout 15s adb -s "$ANDROID_SERIAL" shell wm density 320
+          timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system font_scale 1.0
+          timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system accelerometer_rotation 0
+          timeout 15s adb -s "$ANDROID_SERIAL" shell settings put system user_rotation 1
+          echo "Instrumentation display configured to 720x1600 at 320 dpi (landscape viewport 1600x720)."
+
       - name: Run Android instrumentation tests
         if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
         shell: bash
