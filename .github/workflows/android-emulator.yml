@@ -212,6 +212,39 @@ jobs:
             ./gradlew --no-daemon --stacktrace --max-workers=2 \
             :app:connectedDebugAndroidTest
 
+      - name: Collect per-control interaction screenshots
+        if: ${{ always() && steps.emulator_boot.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVICE_DIR="/sdcard/Android/data/com.selmydata.cinemapro/files/Pictures/ci-ui-interactions"
+          OUTPUT_DIR="$GITHUB_WORKSPACE/ci-ui-interactions"
+          mkdir -p "$OUTPUT_DIR"
+          if timeout 15s adb -s "$ANDROID_SERIAL" shell test -d "$DEVICE_DIR"; then
+            timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_DIR" "$OUTPUT_DIR"
+          else
+            echo "::error::The instrumentation run did not create its per-control screenshot directory."
+            timeout 15s adb -s "$ANDROID_SERIAL" shell ls -la               "/sdcard/Android/data/com.selmydata.cinemapro/files/Pictures" || true
+            exit 1
+          fi
+          SCREENSHOT_COUNT="$(find "$OUTPUT_DIR" -type f -name '*.png' | wc -l | tr -d ' ')"
+          echo "Captured $SCREENSHOT_COUNT per-control UI screenshots."
+          if [[ "$SCREENSHOT_COUNT" -lt 1 ]]; then
+            echo "::error::No per-control interaction screenshots were pulled from the emulator."
+            exit 1
+          fi
+          test -s "$OUTPUT_DIR/index.tsv"
+          cat "$OUTPUT_DIR/index.tsv"
+
+      - name: Upload per-control interaction screenshots
+        if: ${{ always() && hashFiles('ci-ui-interactions/*.png') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cinema-pro-api30-control-interactions-${{ github.sha }}
+          path: ci-ui-interactions/**
+          if-no-files-found: error
+          retention-days: 14
+
       # Run after instrumentation: the recording test creates a real clip so the
       # screenshot proves the on-screen reel displays recorded media.
       - name: Capture the app in the Sony landscape workspace
@@ -407,6 +440,7 @@ jobs:
             app/build/outputs/androidTest-results/connected/**
             cinema-pro-ui.png
             cinema-pro-ui-attempt.png
+            ci-ui-interactions/**
             ${{ runner.temp }}/cinema-pro-emulator-diagnostics/**
           if-no-files-found: warn
           retention-days: 14
