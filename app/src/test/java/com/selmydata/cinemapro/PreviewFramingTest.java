@@ -55,7 +55,7 @@ public final class PreviewFramingTest {
         // After a 90-degree rotation, X receives the original Y correction
         // and Y receives the original X correction.
         assertEquals((1124f / 481f), p[1] * p[2], EPSILON);
-        assertEquals((481f / 1124f), p[0] * p[2], EPSILON);
+        assertEquals((1080f / 1124f) * fillScale, p[0] * p[2], EPSILON);
     }
 
     @Test
