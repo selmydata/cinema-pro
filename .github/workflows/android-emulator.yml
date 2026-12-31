@@ -229,35 +229,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_PACKAGE="com.selmydata.cinemapro"
-          APP_DIR="files/ci-ui-interactions"
+          DEVICE_ARCHIVE="/sdcard/Download/cinema-pro-ci-ui-interactions.tar"
+          ARCHIVE="$GITHUB_WORKSPACE/cinema-pro-ci-ui-interactions.tar"
           OUTPUT_DIR="$GITHUB_WORKSPACE/ci-ui-interactions"
           mkdir -p "$OUTPUT_DIR"
 
-          # The instrumented test writes into the target app's private files
-          # directory. Use run-as + exec-out so collection works even when
-          # getExternalFilesDir() is unavailable on a headless emulator.
-          FILES="$(timeout 20s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls "$APP_DIR" 2>/dev/null | tr -d '\015' || true)"
-          if [[ -z "$FILES" ]]; then
-            echo "::error::The interaction test did not create files/ci-ui-interactions."
-            timeout 15s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls -la files || true
-            exit 1
-          fi
-
-          while IFS= read -r filename; do
-            [[ -n "$filename" ]] || continue
-            case "$filename" in
-              */*|.|..) echo "::error::Unsafe interaction artifact filename: $filename"; exit 1 ;;
-            esac
-            timeout 30s adb -s "$ANDROID_SERIAL" exec-out run-as "$APP_PACKAGE" cat "$APP_DIR/$filename" \
-              > "$OUTPUT_DIR/$filename"
-            test -s "$OUTPUT_DIR/$filename"
-          done <<< "$FILES"
+          # The instrumentation test exports the archive before Gradle removes
+          # the test-installed app packages. Only the shell-readable shared file
+          # is pulled after connectedDebugAndroidTest completes.
+          timeout 20s adb -s "$ANDROID_SERIAL" shell ls -l "$DEVICE_ARCHIVE"
+          timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_ARCHIVE" "$ARCHIVE"
+          test -s "$ARCHIVE"
+          tar -tf "$ARCHIVE" > "$RUNNER_TEMP/ci-ui-interactions-files.txt"
+          tar -xf "$ARCHIVE" -C "$OUTPUT_DIR"
 
           SCREENSHOT_COUNT="$(find "$OUTPUT_DIR" -type f -name '*.png' | wc -l | tr -d ' ')"
-          echo "Captured $SCREENSHOT_COUNT per-control UI screenshots."
+          echo "Retrieved $SCREENSHOT_COUNT per-control UI screenshots."
           if [[ "$SCREENSHOT_COUNT" -lt 1 ]]; then
-            echo "::error::No per-control interaction screenshots were retrieved."
+            echo "::error::The interaction archive contained no PNG screenshots."
+            cat "$RUNNER_TEMP/ci-ui-interactions-files.txt"
             exit 1
           fi
           test -s "$OUTPUT_DIR/index.tsv"
