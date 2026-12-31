@@ -736,10 +736,10 @@ public final class MainActivity extends Activity {
                                 ? capabilities.tonemapModes[0] : CaptureRequest.TONEMAP_MODE_FAST;
         selectedAperture = null;
         selectedManualFocus = null;
-        selectedFpsRange = chooseDefaultFpsRange(capabilities);
         selectedHighSpeedOption = null;
         highSpeedRestoreState = null;
         selectedPreviewSize = chooseDefaultPreviewSize(capabilities);
+        selectedFpsRange = chooseDefaultFpsRange(capabilities, selectedPreviewSize);
         if (previewController != null) {
             previewController.resetForLens(selectedAwbMode, selectedAfMode,
                     selectedFpsRange, selectedPreviewSize);
@@ -993,7 +993,7 @@ public final class MainActivity extends Activity {
 
     private void showResolutionPicker() {
         if (capabilities == null) return;
-        List<Size> sizes = capabilities.usefulPreviewSizes();
+        List<Size> sizes = capabilities.usefulVideoSizes();
         if (sizes.isEmpty()) return;
         List<String> labels = new ArrayList<>();
         int current = 0;
@@ -1009,8 +1009,19 @@ public final class MainActivity extends Activity {
                 highSpeedRestoreState = null;
                 restoreLensState(saved, requested, saved.fpsRange, true);
             } else {
+                List<Range<Integer>> supportedRanges =
+                        capabilities.supportedFpsRangesFor(requested);
+                if (supportedRanges.isEmpty()) {
+                    toast("No recorder-supported project FPS range for this resolution");
+                    return;
+                }
                 selectedHighSpeedOption = null;
                 selectedPreviewSize = requested;
+                if (!supportedRanges.contains(selectedFpsRange)) {
+                    selectedFpsRange = chooseDefaultFpsRange(capabilities, selectedPreviewSize);
+                    previewController.setTargetFpsRange(selectedFpsRange);
+                    adaptActiveManualExposureForFrameRate(selectedFpsRange);
+                }
                 previewController.setPreviewSize(selectedPreviewSize);
             }
             updateCaptureControlAvailability();
@@ -1046,7 +1057,8 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        List<Range<Integer>> ranges = capabilities.normalFpsRanges();
+        List<Range<Integer>> ranges =
+                capabilities.supportedFpsRangesFor(selectedPreviewSize);
         if (ranges.isEmpty()) {
             toast("No normal project frame-rate ranges are exposed by this camera");
             return;
@@ -1375,12 +1387,13 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private Range<Integer> chooseDefaultFpsRange(Camera2Capabilities caps) {
-        if (caps == null || caps.fpsRanges.length == 0) return null;
-        for (Range<Integer> range : caps.fpsRanges) {
+    private Range<Integer> chooseDefaultFpsRange(Camera2Capabilities caps, Size videoSize) {
+        if (caps == null) return null;
+        List<Range<Integer>> ranges = caps.supportedFpsRangesFor(videoSize);
+        for (Range<Integer> range : ranges) {
             if (range.getLower() <= 30 && range.getUpper() >= 30) return range;
         }
-        return caps.fpsRanges[0];
+        return ranges.isEmpty() ? null : ranges.get(ranges.size() - 1);
     }
 
     private Size chooseDefaultPreviewSize(Camera2Capabilities caps) {

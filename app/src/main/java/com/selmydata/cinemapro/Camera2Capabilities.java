@@ -5,6 +5,7 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.MediaRecorder;
 import android.util.Range;
 import android.util.Size;
 import android.os.Build;
@@ -14,7 +15,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Immutable Camera2 capability snapshot for the currently selected Sony-style lens tile. */
 final class Camera2Capabilities {
@@ -45,6 +48,8 @@ final class Camera2Capabilities {
     final float[] apertures;
     final float minimumFocusDistance;
     final Size[] previewSizes;
+    final Size[] videoSizes;
+    final Map<Size, Long> videoMinFrameDurationsNs;
     final boolean manualSensor;
     final boolean manualPostProcessing;
     final boolean awbLockAvailable;
@@ -60,7 +65,8 @@ final class Camera2Capabilities {
             Range<Integer>[] fpsRanges,
             int[] awbModes, int[] afModes, int[] tonemapModes,
             List<HighSpeedOption> highSpeedOptions, float[] apertures,
-            float minimumFocusDistance, Size[] previewSizes,
+            float minimumFocusDistance, Size[] previewSizes, Size[] videoSizes,
+            Map<Size, Long> videoMinFrameDurationsNs,
             boolean manualSensor, boolean manualPostProcessing,
             boolean awbLockAvailable, boolean opticalStabilization, boolean videoStabilization,
             float minZoomRatio, float maxZoomRatio) {
@@ -77,6 +83,10 @@ final class Camera2Capabilities {
         this.apertures = apertures == null ? new float[0] : apertures.clone();
         this.minimumFocusDistance = minimumFocusDistance;
         this.previewSizes = previewSizes == null ? new Size[0] : previewSizes.clone();
+        this.videoSizes = videoSizes == null ? new Size[0] : videoSizes.clone();
+        this.videoMinFrameDurationsNs = videoMinFrameDurationsNs == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new HashMap<>(videoMinFrameDurationsNs));
         this.manualSensor = manualSensor;
         this.manualPostProcessing = manualPostProcessing;
         this.awbLockAvailable = awbLockAvailable;
@@ -102,6 +112,18 @@ final class Camera2Capabilities {
         int[] videoStab = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES);
 
         Size[] sizes = map == null ? null : map.getOutputSizes(SurfaceTexture.class);
+        Size[] recorderSizes = map == null ? null : map.getOutputSizes(MediaRecorder.class);
+        Map<Size, Long> minFrameDurations = new HashMap<>();
+        if (map != null && recorderSizes != null) {
+            for (Size size : recorderSizes) {
+                try {
+                    long duration = map.getOutputMinFrameDuration(MediaRecorder.class, size);
+                    if (duration > 0L) minFrameDurations.put(size, duration);
+                } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
+                    // Some vendor stream maps omit duration metadata for individual formats.
+                }
+            }
+        }
         List<HighSpeedOption> highSpeedOptions = new ArrayList<>();
         if (map != null && !lens.physical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Size[] highSpeedSizes = map.getHighSpeedVideoSizes();
@@ -121,6 +143,10 @@ final class Camera2Capabilities {
         }
         if (sizes != null) {
             Arrays.sort(sizes, Comparator.comparingLong(
+                    s -> (long) s.getWidth() * s.getHeight()));
+        }
+        if (recorderSizes != null) {
+            Arrays.sort(recorderSizes, Comparator.comparingLong(
                     s -> (long) s.getWidth() * s.getHeight()));
         }
 
@@ -145,7 +171,7 @@ final class Camera2Capabilities {
                 highSpeedOptions,
                 c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES),
                 valueOr(c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE), 0f),
-                sizes, manualSensor, manualPost,
+                sizes, recorderSizes, minFrameDurations, manualSensor, manualPost,
                 Boolean.TRUE.equals(c.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)),
                 contains(stabilization, CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON),
                 contains(videoStab, CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON),
@@ -186,6 +212,49 @@ final class Camera2Capabilities {
                 (long) a.getWidth() * a.getHeight(),
                 (long) b.getWidth() * b.getHeight()));
         return Collections.unmodifiableList(result);
+    }
+
+    /**
+     * Resolutions offered by the recorder rather than preview-only surfaces.
+     * Preview sizes remain a fallback only when the HAL exposes no MediaRecorder
+     * stream list at all.
+     */
+    List<Size> usefulVideoSizes() {
+        List<Size> result = new ArrayList<>();
+        if (videoSizes.length == 0) {
+            result.addAll(usefulPreviewSizes());
+        } else {
+            for (Size size : videoSizes) {
+                if (size.getWidth() < 640 || size.getHeight() < 360) continue;
+                if (VideoEncoderCapabilities.supportsSize(size)) result.add(size);
+            }
+        }
+        result.sort((a, b) -> Long.compare(
+                (long) a.getWidth() * a.getHeight(),
+                (long) b.getWidth() * b.getHeight()));
+        return Collections.unmodifiableList(result);
+    }
+
+    /**
+     * Filters normal project-FPS ranges for the selected recorder output size.
+     * The camera stream duration and the active AVC encoder must both sustain
+     * the upper end of the advertised AE target range.
+     */
+    List<Range<Integer>> supportedFpsRangesFor(Size size) {
+        List<Range<Integer>> base = normalFpsRanges();
+        if (size == null) return base;
+        Long minimumDuration = videoMinFrameDurationsNs.get(size);
+        long durationLimit = minimumDuration != null && minimumDuration > 0L
+                ? 1_000_000_000L / minimumDuration : Long.MAX_VALUE;
+        List<Range<Integer>> supported = new ArrayList<>();
+        for (Range<Integer> range : base) {
+            int upper = range.getUpper();
+            if (upper <= durationLimit
+                    && VideoEncoderCapabilities.supportsSizeAndRate(size, upper)) {
+                supported.add(range);
+            }
+        }
+        return Collections.unmodifiableList(supported);
     }
 
     private static boolean contains(int[] values, int target) {
