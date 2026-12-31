@@ -237,7 +237,7 @@ jobs:
           # The instrumented test writes into the target app's private files
           # directory. Use run-as + exec-out so collection works even when
           # getExternalFilesDir() is unavailable on a headless emulator.
-          FILES="$(timeout 20s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls "$APP_DIR" 2>/dev/null | tr -d '\\r' || true)"
+          FILES="$(timeout 20s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls "$APP_DIR" 2>/dev/null | tr -d '\015' || true)"
           if [[ -z "$FILES" ]]; then
             echo "::error::The interaction test did not create files/ci-ui-interactions."
             timeout 15s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls -la files || true
