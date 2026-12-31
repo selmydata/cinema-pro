@@ -158,6 +158,9 @@ public final class MainActivity extends Activity {
     };
     private CameraController.LensCandidate selected;
     private Camera2Capabilities capabilities;
+    private LensStateSnapshot pendingLensRollback;
+    private boolean lensSelectionPending;
+    private long lensSelectionGeneration;
     private final List<CameraController.LensCandidate> discovered = new ArrayList<>();
     private final List<Integer> selectedSettingLayoutIds = new ArrayList<>();
 
@@ -170,6 +173,7 @@ public final class MainActivity extends Activity {
     private int whiteBalanceKelvin = 5600;
     private int whiteBalanceTint;
     private int selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+    private int selectedTonemapMode = CaptureRequest.TONEMAP_MODE_FAST;
     private int selectedAfMode = CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
     private Integer selectedExposureCompensation = 0;
     private Float selectedAperture;
@@ -459,10 +463,19 @@ public final class MainActivity extends Activity {
     }
 
     private void selectLens(CameraController.LensCandidate lens) {
-        if (recording) {
+        if (recording || recordingStarting
+                || (videoRecorder != null && videoRecorder.isBusy())) {
             toast("Stop recording before switching cameras");
             return;
         }
+        if (lensSelectionPending) {
+            toast("Camera selection is still in progress");
+            return;
+        }
+        LensStateSnapshot previous = selected == null ? null : snapshotLensState();
+        pendingLensRollback = previous;
+        lensSelectionPending = true;
+        long request = ++lensSelectionGeneration;
         selected = lens;
 
         try {
@@ -475,8 +488,150 @@ public final class MainActivity extends Activity {
             startSelectedPreview();
         } catch (Exception e) {
             Log.e(TAG, "Could not inspect selected camera " + lens.id, e);
-            capabilities = null;
-            populateSettingTiles(null);
+            rollbackLensSelection(request, "Could not inspect selected camera: " + e.getMessage());
+        }
+    }
+
+    private LensStateSnapshot snapshotLensState() {
+        return new LensStateSnapshot(selected, capabilities,
+                previewController == null ? null : previewController.snapshotParameters(),
+                manualIso, manualExposureNs, manualExposureActive, autoExposureProduct,
+                customWhiteBalance, whiteBalanceLocked, whiteBalanceKelvin, whiteBalanceTint,
+                selectedAwbMode, selectedTonemapMode, selectedAfMode,
+                selectedExposureCompensation, selectedAperture, selectedManualFocus,
+                selectedFpsRange, selectedHighSpeedOption, selectedPreviewSize,
+                stabilizerEnabled, pinchZoomRatio);
+    }
+
+    private void rollbackLensSelection(long request, String reason) {
+        if (request != lensSelectionGeneration) return;
+        LensStateSnapshot previous = pendingLensRollback;
+        pendingLensRollback = null;
+        lensSelectionPending = false;
+        lensSelectionGeneration++;
+        if (previous == null) {
+            toast(reason);
+            return;
+        }
+        restoreLensState(previous);
+        toast(reason + "; restored " + previous.lens.displayLabel());
+        startSelectedPreview();
+    }
+
+    private void restoreLensState(LensStateSnapshot state) {
+        selected = state.lens;
+        capabilities = state.capabilities;
+        manualIso = state.manualIso;
+        manualExposureNs = state.manualExposureNs;
+        manualExposureActive = state.manualExposureActive;
+        autoExposureProduct = state.autoExposureProduct;
+        customWhiteBalance = state.customWhiteBalance;
+        whiteBalanceLocked = state.whiteBalanceLocked;
+        whiteBalanceKelvin = state.whiteBalanceKelvin;
+        whiteBalanceTint = state.whiteBalanceTint;
+        selectedAwbMode = state.awbMode;
+        selectedTonemapMode = state.tonemapMode;
+        selectedAfMode = state.afMode;
+        selectedExposureCompensation = state.exposureCompensation;
+        selectedAperture = state.aperture;
+        selectedManualFocus = state.manualFocus;
+        selectedFpsRange = state.fpsRange;
+        selectedHighSpeedOption = state.highSpeedOption;
+        selectedPreviewSize = state.previewSize;
+        stabilizerEnabled = state.stabilizerEnabled;
+        pinchZoomRatio = state.zoomRatio;
+
+        if (previewController != null && state.cameraParameters != null) {
+            previewController.restoreParameters(state.cameraParameters);
+        }
+        configureZoomControl();
+        if (finderOverlayViews != null && finderOverlayViews.zoom instanceof ZoomView) {
+            ((ZoomView) finderOverlayViews.zoom).setZoomRatio(pinchZoomRatio);
+        }
+        populateSettingTiles(capabilities);
+        updateProjectTileValues();
+        if (lookTile != null) lookTile.setValue(tonemapLabel(selectedTonemapMode));
+        if (wbTile != null) wbTile.setValue(whiteBalanceTileValue());
+        if (isoTile != null) isoTile.setValue(manualExposureActive
+                ? "ISO " + manualIso : "AUTO");
+        if (shutterTile != null) shutterTile.setValue(manualExposureActive
+                ? formatExposure(manualExposureNs) : "AUTO");
+        if (irisTile != null) irisTile.setValue(selectedAperture == null ? "AUTO"
+                : String.format(Locale.US, "F/%.1f", selectedAperture));
+        if (focusTile != null) focusTile.setValue(selectedManualFocus == null ? "AUTO"
+                : selectedManualFocus <= 0.01f ? "∞"
+                : String.format(Locale.US, "%.1f m", 1f / selectedManualFocus));
+        if (formatValueText != null) formatValueText.setText(VIDEO_CODEC_LABEL);
+    }
+
+    private String whiteBalanceTileValue() {
+        if (customWhiteBalance) return String.format(Locale.US, "%dK", whiteBalanceKelvin);
+        if (selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT) return "TUNGSTEN";
+        if (selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT) return "FLUORESCENT";
+        return "AUTO";
+    }
+
+    private static String tonemapLabel(int mode) {
+        if (mode == CaptureRequest.TONEMAP_MODE_PRESET_CURVE) return "STANDARD";
+        if (mode == CaptureRequest.TONEMAP_MODE_HIGH_QUALITY) return "HIGH QUALITY";
+        if (mode == CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE) return "CONTRAST";
+        return "FAST";
+    }
+
+    private final class LensStateSnapshot {
+        final CameraController.LensCandidate lens;
+        final Camera2Capabilities capabilities;
+        final CameraParameters cameraParameters;
+        final int manualIso;
+        final long manualExposureNs;
+        final boolean manualExposureActive;
+        final double autoExposureProduct;
+        final boolean customWhiteBalance;
+        final boolean whiteBalanceLocked;
+        final int whiteBalanceKelvin;
+        final int whiteBalanceTint;
+        final int awbMode;
+        final int tonemapMode;
+        final int afMode;
+        final Integer exposureCompensation;
+        final Float aperture;
+        final Float manualFocus;
+        final Range<Integer> fpsRange;
+        final Camera2Capabilities.HighSpeedOption highSpeedOption;
+        final Size previewSize;
+        final boolean stabilizerEnabled;
+        final float zoomRatio;
+
+        LensStateSnapshot(CameraController.LensCandidate lens,
+                Camera2Capabilities capabilities, CameraParameters cameraParameters,
+                int manualIso, long manualExposureNs, boolean manualExposureActive,
+                double autoExposureProduct, boolean customWhiteBalance, boolean whiteBalanceLocked,
+                int whiteBalanceKelvin, int whiteBalanceTint, int awbMode, int tonemapMode,
+                int afMode, Integer exposureCompensation, Float aperture, Float manualFocus,
+                Range<Integer> fpsRange, Camera2Capabilities.HighSpeedOption highSpeedOption,
+                Size previewSize, boolean stabilizerEnabled, float zoomRatio) {
+            this.lens = lens;
+            this.capabilities = capabilities;
+            this.cameraParameters = cameraParameters;
+            this.manualIso = manualIso;
+            this.manualExposureNs = manualExposureNs;
+            this.manualExposureActive = manualExposureActive;
+            this.autoExposureProduct = autoExposureProduct;
+            this.customWhiteBalance = customWhiteBalance;
+            this.whiteBalanceLocked = whiteBalanceLocked;
+            this.whiteBalanceKelvin = whiteBalanceKelvin;
+            this.whiteBalanceTint = whiteBalanceTint;
+            this.awbMode = awbMode;
+            this.tonemapMode = tonemapMode;
+            this.afMode = afMode;
+            this.exposureCompensation = exposureCompensation;
+            this.aperture = aperture;
+            this.manualFocus = manualFocus;
+            this.fpsRange = fpsRange;
+            this.highSpeedOption = highSpeedOption;
+            this.previewSize = previewSize;
+            this.stabilizerEnabled = stabilizerEnabled;
+            this.zoomRatio = zoomRatio;
         }
     }
 
@@ -541,6 +696,7 @@ public final class MainActivity extends Activity {
                         capabilities.exposureTimeRange.getUpper()) : 16_666_667L;
         selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
         customWhiteBalance = false;
+        whiteBalanceLocked = false;
         whiteBalanceKelvin = 5600;
         whiteBalanceTint = 0;
         manualExposureActive = false;
@@ -550,6 +706,14 @@ public final class MainActivity extends Activity {
                 ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
                 : CaptureRequest.CONTROL_AF_MODE_AUTO;
         selectedExposureCompensation = 0;
+        selectedTonemapMode = capabilities != null
+                && capabilities.supportsTonemapMode(CaptureRequest.TONEMAP_MODE_PRESET_CURVE)
+                ? CaptureRequest.TONEMAP_MODE_PRESET_CURVE
+                : capabilities != null
+                        && capabilities.supportsTonemapMode(CaptureRequest.TONEMAP_MODE_FAST)
+                        ? CaptureRequest.TONEMAP_MODE_FAST
+                        : capabilities != null && capabilities.tonemapModes.length > 0
+                                ? capabilities.tonemapModes[0] : CaptureRequest.TONEMAP_MODE_FAST;
         selectedAperture = null;
         selectedManualFocus = null;
         selectedFpsRange = chooseDefaultFpsRange(capabilities);
@@ -558,6 +722,7 @@ public final class MainActivity extends Activity {
         if (previewController != null) {
             previewController.resetForLens(selectedAwbMode, selectedAfMode,
                     selectedFpsRange, selectedPreviewSize);
+            previewController.setTonemapMode(selectedTonemapMode);
             if (stabilizerEnabled && capabilities != null && capabilities.videoStabilization) {
                 previewController.setVideoStabilization(true);
             } else if (stabilizerEnabled) {
@@ -647,7 +812,7 @@ public final class MainActivity extends Activity {
         });
 
         boolean hasLookModes = caps != null && caps.tonemapModes.length > 0;
-        lookTile.setValue(hasLookModes ? "STANDARD" : "N/A");
+        lookTile.setValue(hasLookModes ? tonemapLabel(selectedTonemapMode) : "N/A");
         lookTile.setEnabled(caps != null);
         lookTile.setOnClickListener(v -> showLookPicker());
 
@@ -810,7 +975,9 @@ public final class MainActivity extends Activity {
             current = 1;
         }
         SonyWhiteBalanceDialog.show(this, current, whiteBalanceKelvin, whiteBalanceTint,
-                capabilities.manualPostProcessing, capabilities.awbLockAvailable,
+                capabilities.manualPostProcessing,
+                capabilities.awbLockAvailable
+                        && selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_AUTO,
                 whiteBalanceLocked, new SonyWhiteBalanceDialog.Listener() {
                     @Override public void onModeSelected(int index) {
                         customWhiteBalance = index == 0;
@@ -854,7 +1021,7 @@ public final class MainActivity extends Activity {
                     @Override public void onLockChanged(boolean locked) {
                         if (locked && (capabilities == null || !capabilities.awbLockAvailable
                                 || customWhiteBalance
-                                || selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_OFF)) {
+                                || selectedAwbMode != CaptureRequest.CONTROL_AWB_MODE_AUTO)) {
                             whiteBalanceLocked = false;
                             previewController.setAwbLock(false);
                             toast("AWB lock is unavailable for this white-balance mode");
@@ -1021,8 +1188,10 @@ public final class MainActivity extends Activity {
             toast("No supported tone-map profiles");
             return;
         }
-        SonySettingDialog.show(this, "LOOK", labels, 0, index -> {
-            previewController.setTonemapMode(modes.get(index));
+        int current = Math.max(0, modes.indexOf(selectedTonemapMode));
+        SonySettingDialog.show(this, "LOOK", labels, current, index -> {
+            selectedTonemapMode = modes.get(index);
+            previewController.setTonemapMode(selectedTonemapMode);
             lookTile.setValue(labels.get(index));
         });
     }
@@ -2069,6 +2238,7 @@ public final class MainActivity extends Activity {
     private void startSelectedPreview() {
         if (!activityResumed || recording || recordingStarting
                 || (videoRecorder != null && videoRecorder.isBusy())) return;
+        final long selectionRequest = lensSelectionGeneration;
         previewFrameReceived = false;
         actualPreviewStreamSize = null;
         actualPreviewSensorOrientation = 0;
@@ -2086,11 +2256,19 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onStarted() {
-
+                if (selectionRequest == lensSelectionGeneration && lensSelectionPending) {
+                    lensSelectionPending = false;
+                    pendingLensRollback = null;
+                }
             }
             @Override public void onError(String message) {
                 Log.e(TAG, message);
-
+                if (selectionRequest != lensSelectionGeneration) return;
+                if (lensSelectionPending) {
+                    rollbackLensSelection(selectionRequest, message);
+                } else {
+                    toast(message);
+                }
             }
         });
     }

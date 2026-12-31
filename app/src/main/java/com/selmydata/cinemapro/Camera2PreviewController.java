@@ -274,6 +274,26 @@ final class Camera2PreviewController implements AutoCloseable {
                 videoStabilization, whiteBalanceGains, zoomRatio, activeArray);
     }
 
+    void restoreParameters(CameraParameters parameters) {
+        if (parameters == null) return;
+        awbMode = parameters.awbMode;
+        awbLock = parameters.awbLock;
+        awbLockAvailable = parameters.awbLockSupported;
+        tonemapMode = parameters.tonemapMode;
+        afMode = parameters.afMode;
+        exposureCompensation = parameters.exposureCompensation;
+        manualIso = parameters.manualIso;
+        manualExposureNs = parameters.manualExposureNs;
+        manualFocusDiopters = parameters.manualFocusDiopters;
+        aperture = parameters.aperture;
+        targetFpsRange = parameters.targetFpsRange;
+        videoStabilization = parameters.videoStabilization;
+        whiteBalanceGains = parameters.whiteBalanceGains;
+        zoomRatio = parameters.zoomRatio;
+        activeArray = parameters.activeArray == null ? null : new Rect(parameters.activeArray);
+        updateRepeatingRequest();
+    }
+
     private void applyRequestValues(CaptureRequest.Builder builder) {
         if (session instanceof CameraConstrainedHighSpeedCaptureSession) {
             // Constrained high-speed requests support only a restricted key set.
@@ -365,7 +385,7 @@ final class Camera2PreviewController implements AutoCloseable {
 
     void setAwbLock(boolean enabled) {
         awbLock = enabled && awbLockAvailable
-                && awbMode != CaptureRequest.CONTROL_AWB_MODE_OFF
+                && awbMode == CaptureRequest.CONTROL_AWB_MODE_AUTO
                 && whiteBalanceGains == null;
         updateRepeatingRequest();
     }
