@@ -180,6 +180,7 @@ public final class MainActivity extends Activity {
     private Float selectedManualFocus;
     private Range<Integer> selectedFpsRange;
     private Camera2Capabilities.HighSpeedOption selectedHighSpeedOption;
+    private LensStateSnapshot highSpeedRestoreState;
     private Size selectedPreviewSize;
     private Size actualPreviewStreamSize;
     private int actualPreviewSensorOrientation;
@@ -468,6 +469,10 @@ public final class MainActivity extends Activity {
             toast("Stop recording before switching cameras");
             return;
         }
+        if (selectedHighSpeedOption != null) {
+            toast("Switch back to Project FPS before changing lenses");
+            return;
+        }
         if (lensSelectionPending) {
             toast("Camera selection is still in progress");
             return;
@@ -519,6 +524,11 @@ public final class MainActivity extends Activity {
     }
 
     private void restoreLensState(LensStateSnapshot state) {
+        restoreLensState(state, state.previewSize, state.fpsRange, false);
+    }
+
+    private void restoreLensState(LensStateSnapshot state, Size previewSizeOverride,
+                                  Range<Integer> fpsRangeOverride, boolean restartPreview) {
         selected = state.lens;
         capabilities = state.capabilities;
         manualIso = state.manualIso;
@@ -535,15 +545,16 @@ public final class MainActivity extends Activity {
         selectedExposureCompensation = state.exposureCompensation;
         selectedAperture = state.aperture;
         selectedManualFocus = state.manualFocus;
-        selectedFpsRange = state.fpsRange;
+        selectedFpsRange = fpsRangeOverride == null ? state.fpsRange : fpsRangeOverride;
         selectedHighSpeedOption = state.highSpeedOption;
-        selectedPreviewSize = state.previewSize;
+        selectedPreviewSize = previewSizeOverride == null ? state.previewSize : previewSizeOverride;
         stabilizerEnabled = state.stabilizerEnabled;
         pinchZoomRatio = state.zoomRatio;
 
         if (previewController != null && state.cameraParameters != null) {
             previewController.restoreParameters(state.cameraParameters, selectedPreviewSize,
-                    selectedHighSpeedOption == null ? null : selectedHighSpeedOption.size);
+                    selectedHighSpeedOption == null ? null : selectedHighSpeedOption.size,
+                    selectedFpsRange, restartPreview);
         }
         configureZoomControl();
         pinchZoomRatio = state.zoomRatio;
@@ -726,6 +737,7 @@ public final class MainActivity extends Activity {
         selectedManualFocus = null;
         selectedFpsRange = chooseDefaultFpsRange(capabilities);
         selectedHighSpeedOption = null;
+        highSpeedRestoreState = null;
         selectedPreviewSize = chooseDefaultPreviewSize(capabilities);
         if (previewController != null) {
             previewController.resetForLens(selectedAwbMode, selectedAfMode,
@@ -866,8 +878,78 @@ public final class MainActivity extends Activity {
             showFpsPicker(true);
             return true;
         });
+        updateCaptureControlAvailability();
         tilesReady = true;
         scrollSettingsPanelToTop();
+    }
+
+    private void updateCaptureControlAvailability() {
+        boolean highSpeed = selectedHighSpeedOption != null;
+        boolean canLook = capabilities != null && capabilities.tonemapModes.length > 0;
+        boolean canExposure = capabilities != null && capabilities.supportsManualExposure();
+        boolean canFocus = capabilities != null && (capabilities.supportsManualFocus()
+                || capabilities.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_AUTO)
+                || capabilities.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO));
+        if (lookTile != null) lookTile.setEnabled(canLook && !highSpeed);
+        if (wbTile != null) wbTile.setEnabled(capabilities != null && !highSpeed);
+        if (isoTile != null) isoTile.setEnabled(canExposure && !highSpeed);
+        if (shutterTile != null) shutterTile.setEnabled(canExposure && !highSpeed);
+        if (focusTile != null) focusTile.setEnabled(canFocus && !highSpeed);
+        if (irisTile != null) irisTile.setEnabled(capabilities != null
+                && capabilities.supportsAperture() && !highSpeed);
+    }
+
+    private boolean rejectManualControlDuringHighSpeed() {
+        if (selectedHighSpeedOption == null) return false;
+        toast("High-speed capture uses automatic exposure, focus, white balance and look controls");
+        return true;
+    }
+
+    private void prepareHighSpeedControls() {
+        manualExposureActive = false;
+        selectedExposureCompensation = 0;
+        customWhiteBalance = false;
+        whiteBalanceLocked = false;
+        selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+        selectedAfMode = capabilities != null
+                && capabilities.supportsAfMode(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                : CaptureRequest.CONTROL_AF_MODE_AUTO;
+        selectedManualFocus = null;
+        selectedAperture = null;
+        selectedTonemapMode = capabilities != null
+                && capabilities.supportsTonemapMode(CaptureRequest.TONEMAP_MODE_FAST)
+                ? CaptureRequest.TONEMAP_MODE_FAST
+                : capabilities != null && capabilities.tonemapModes.length > 0
+                        ? capabilities.tonemapModes[0] : CaptureRequest.TONEMAP_MODE_FAST;
+        if (previewController != null) {
+            previewController.setAutoExposure();
+            previewController.setAwbLock(false);
+            previewController.setWhiteBalanceMode(selectedAwbMode);
+            previewController.setAutoFocusMode(selectedAfMode);
+            previewController.clearAperture();
+            previewController.setTonemapMode(selectedTonemapMode);
+        }
+        if (isoTile != null) isoTile.setValue("AUTO");
+        if (shutterTile != null) shutterTile.setValue("AUTO");
+        if (wbTile != null) wbTile.setValue("AUTO");
+        if (focusTile != null) focusTile.setValue("AUTO");
+        if (irisTile != null) irisTile.setValue(
+                capabilities != null && capabilities.supportsAperture() ? "AUTO" : "—");
+        if (lookTile != null) lookTile.setValue(tonemapLabel(selectedTonemapMode));
+    }
+
+    private void restoreAfterHighSpeedFailure(String message) {
+        LensStateSnapshot previous = highSpeedRestoreState;
+        highSpeedRestoreState = null;
+        if (previous == null) {
+            toast(message);
+            return;
+        }
+        restoreLensState(previous);
+        updateCaptureControlAvailability();
+        toast("High-speed mode unavailable; previous camera settings restored");
+        startSelectedPreview();
     }
 
     private void scrollSettingsPanelToTop() {
@@ -920,9 +1002,17 @@ public final class MainActivity extends Activity {
             if (selectedPreviewSize != null && size.equals(selectedPreviewSize)) current = i;
         }
         SonySettingDialog.show(this, "RESOLUTION", labels, current, index -> {
-            selectedHighSpeedOption = null;
-            selectedPreviewSize = sizes.get(index);
-            previewController.setPreviewSize(selectedPreviewSize);
+            Size requested = sizes.get(index);
+            if (highSpeedRestoreState != null) {
+                LensStateSnapshot saved = highSpeedRestoreState;
+                highSpeedRestoreState = null;
+                restoreLensState(saved, requested, saved.fpsRange, true);
+            } else {
+                selectedHighSpeedOption = null;
+                selectedPreviewSize = requested;
+                previewController.setPreviewSize(selectedPreviewSize);
+            }
+            updateCaptureControlAvailability();
             updateProjectTileValues();
         });
     }
@@ -941,10 +1031,15 @@ public final class MainActivity extends Activity {
                 labels.add(formatResolution(option.size) + " · " + formatFpsRange(option.fpsRange));
             }
             SonySettingDialog.show(this, "CAPTURE FPS", labels, current, index -> {
+                if (highSpeedRestoreState == null) {
+                    highSpeedRestoreState = snapshotLensState();
+                    prepareHighSpeedControls();
+                }
                 selectedHighSpeedOption = options.get(index);
                 selectedPreviewSize = selectedHighSpeedOption.size;
                 selectedFpsRange = selectedHighSpeedOption.fpsRange;
                 previewController.setHighSpeedMode(selectedPreviewSize, selectedFpsRange);
+                updateCaptureControlAvailability();
                 updateProjectTileValues();
             });
             return;
@@ -963,15 +1058,23 @@ public final class MainActivity extends Activity {
             if (range.equals(selectedFpsRange)) current = i;
         }
         SonySettingDialog.show(this, "PROJECT FPS", labels, current, index -> {
-            selectedHighSpeedOption = null;
-            selectedFpsRange = ranges.get(index);
-            previewController.setTargetFpsRange(selectedFpsRange);
+            Range<Integer> selectedRange = ranges.get(index);
+            if (highSpeedRestoreState != null) {
+                LensStateSnapshot saved = highSpeedRestoreState;
+                highSpeedRestoreState = null;
+                restoreLensState(saved, saved.previewSize, selectedRange, true);
+            } else {
+                selectedHighSpeedOption = null;
+                selectedFpsRange = selectedRange;
+                previewController.setTargetFpsRange(selectedFpsRange);
+            }
+            updateCaptureControlAvailability();
             updateProjectTileValues();
         });
     }
 
     private void showWhiteBalancePicker() {
-        if (capabilities == null) return;
+        if (capabilities == null || rejectManualControlDuringHighSpeed()) return;
         int current;
         if (customWhiteBalance) {
             current = 0;
@@ -1059,7 +1162,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showIsoPicker() {
-        if (capabilities == null || !capabilities.supportsManualExposure()) return;
+        if (capabilities == null || rejectManualControlDuringHighSpeed()
+                || !capabilities.supportsManualExposure()) return;
         Range<Integer> range = capabilities.sensitivityRange;
         List<Integer> values = new ArrayList<>();
         List<String> labels = new ArrayList<>();
@@ -1093,7 +1197,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showShutterPicker() {
-        if (capabilities == null || !capabilities.supportsManualExposure()) return;
+        if (capabilities == null || rejectManualControlDuringHighSpeed()
+                || !capabilities.supportsManualExposure()) return;
         Range<Long> range = capabilities.exposureTimeRange;
         long[] standards = {125_000L, 250_000L, 500_000L, 1_000_000L,
                 2_000_000L, 4_000_000L, 8_000_000L, 16_666_667L,
@@ -1138,6 +1243,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showFocusPicker() {
+        if (rejectManualControlDuringHighSpeed()) return;
         if (capabilities == null || !capabilities.supportsManualFocus()) {
             toast("Manual focus is not exposed by this camera");
             return;
@@ -1166,6 +1272,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showIrisPicker() {
+        if (rejectManualControlDuringHighSpeed()) return;
         if (capabilities == null || !capabilities.supportsAperture() || irisTile == null) return;
         List<Float> values = new ArrayList<>();
         List<String> labels = new ArrayList<>();
@@ -1191,6 +1298,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showLookPicker() {
+        if (rejectManualControlDuringHighSpeed()) return;
         if (capabilities == null || capabilities.tonemapModes.length == 0) {
             toast("This camera does not expose tone-map modes");
             return;
@@ -1296,7 +1404,8 @@ public final class MainActivity extends Activity {
                     }
 
                     @Override public boolean onMeteredManualChanged(boolean enabled) {
-                        if (enabled && (capabilities == null || !capabilities.supportsManualExposure())) {
+                        if (enabled && (selectedHighSpeedOption != null
+                                || capabilities == null || !capabilities.supportsManualExposure())) {
                             meteredManualEnabled = false;
                             toast("Metered manual requires manual sensor support");
                         } else {
@@ -2283,6 +2392,8 @@ public final class MainActivity extends Activity {
                 if (selectionRequest != lensSelectionGeneration) return;
                 if (lensSelectionPending) {
                     rollbackLensSelection(selectionRequest, message);
+                } else if (selectedHighSpeedOption != null && highSpeedRestoreState != null) {
+                    restoreAfterHighSpeedFailure(message);
                 } else {
                     toast(message);
                 }

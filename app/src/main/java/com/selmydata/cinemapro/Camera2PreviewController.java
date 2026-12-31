@@ -291,6 +291,11 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     void restoreParameters(CameraParameters parameters, Size previewSize, Size highSpeedSize) {
+        restoreParameters(parameters, previewSize, highSpeedSize, null, false);
+    }
+
+    void restoreParameters(CameraParameters parameters, Size previewSize, Size highSpeedSize,
+                           Range<Integer> fpsRangeOverride, boolean restart) {
         if (parameters == null) return;
         awbMode = parameters.awbMode;
         awbLock = parameters.awbLock;
@@ -302,14 +307,15 @@ final class Camera2PreviewController implements AutoCloseable {
         manualExposureNs = parameters.manualExposureNs;
         manualFocusDiopters = parameters.manualFocusDiopters;
         aperture = parameters.aperture;
-        targetFpsRange = parameters.targetFpsRange;
+        targetFpsRange = fpsRangeOverride == null
+                ? parameters.targetFpsRange : fpsRangeOverride;
         videoStabilization = parameters.videoStabilization;
         whiteBalanceGains = parameters.whiteBalanceGains;
         zoomRatio = parameters.zoomRatio;
         requestedPreviewSize = highSpeedSize == null ? previewSize : highSpeedSize;
         highSpeedPreviewSize = highSpeedSize;
         activeArray = parameters.activeArray == null ? null : new Rect(parameters.activeArray);
-        updateRepeatingRequest();
+        if (restart) restartPreview(); else updateRepeatingRequest();
     }
 
     private void applyRequestValues(CaptureRequest.Builder builder) {
