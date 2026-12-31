@@ -107,9 +107,20 @@ public final class StartupSmokeTest {
                 assertTrue("Sony Look and Capture FPS tiles are not paired",
                         Math.abs(look.getWidth() - captureFps.getWidth())
                                 <= Math.round(8 * activity.getResources().getDisplayMetrics().density));
-                assertTrue("Focus tile is below the visible settings rail",
+
+                // Sony's settings rail is intentionally a ScrollView. The rail is only as
+                // tall as the 21:9 finder, so the lower camera controls are reached by
+                // scrolling rather than shrinking the original Sony tile dimensions.
+                assertTrue("Sony settings rail should scroll to lower camera controls",
+                        panel.canScrollVertically(1));
+                panel.offsetDescendantRectToMyCoords(focus, focusVisible);
+                panel.scrollTo(0, focusVisible.top);
+                assertTrue("Focus tile cannot be reached by scrolling the settings rail",
                         focus.getGlobalVisibleRect(focusVisible) && focusVisible.height() > 0);
-                assertTrue("Shutter tile is below the visible settings rail",
+
+                panel.offsetDescendantRectToMyCoords(shutter, shutterVisible);
+                panel.scrollTo(0, shutterVisible.top);
+                assertTrue("Shutter tile cannot be reached by scrolling the settings rail",
                         shutter.getGlobalVisibleRect(shutterVisible) && shutterVisible.height() > 0);
                 assertTrue("Zoom scale is visible over the default viewfinder",
                         zoom.getVisibility() == View.GONE);
