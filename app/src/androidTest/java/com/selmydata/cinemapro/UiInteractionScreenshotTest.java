@@ -81,6 +81,7 @@ public final class UiInteractionScreenshotTest {
             scenario.onActivity(activity -> recordStarted.set(activity.isRecordingForTest()));
             assertTrue("REC click did not start recording", recordStarted.get());
             shots.capture("recording-active");
+            SystemClock.sleep(1200L);
             scenario.onActivity(activity -> {
                 View record = activity.findViewById(R.id.button_video_rec);
                 assertNotNull(record);
@@ -108,6 +109,7 @@ public final class UiInteractionScreenshotTest {
             for (int i = 0; i < wheelTiles.length; i++) {
                 exerciseWheelPicker(scenario, wheelTiles[i], wheelNames[i], shots);
             }
+            exerciseLensDetails(scenario, shots);
 
             exerciseWhiteBalance(scenario, shots);
             exerciseFocus(scenario, shots);
@@ -224,6 +226,27 @@ public final class UiInteractionScreenshotTest {
             if (outside != null) outside.performClick();
         });
         SystemClock.sleep(120L);
+    }
+
+    private static void exerciseLensDetails(ActivityScenario<MainActivity> scenario,
+                                             ShotCollector shots) throws Exception {
+        AtomicBoolean opened = new AtomicBoolean(false);
+        scenario.onActivity(activity -> {
+            View tile = activity.findViewById(R.id.lens_view);
+            ScrollView rail = activity.findViewById(R.id.right);
+            if (tile == null || rail == null || !tile.isEnabled()) return;
+            android.graphics.Rect rect = new android.graphics.Rect();
+            rail.offsetDescendantRectToMyCoords(tile, rect);
+            rail.scrollTo(0, Math.max(0, rect.top));
+            opened.set(tile.performLongClick());
+        });
+        if (opened.get()) {
+            SystemClock.sleep(120L);
+            shots.capture("lens-camera2-details");
+            pressBack(InstrumentationRegistry.getInstrumentation());
+        } else {
+            shots.note("SKIP lens long-press details (lens tile unavailable)");
+        }
     }
 
     private static void exerciseWhiteBalance(ActivityScenario<MainActivity> scenario,
@@ -414,7 +437,11 @@ public final class UiInteractionScreenshotTest {
         if (!opened.get()) return;
         SystemClock.sleep(120L);
         shots.capture("project-name-editor-open");
-        pressBack(instrumentation);
+        if (clickAccessibilityText(instrumentation, "Cancel")) {
+            shots.capture("project-name-editor-cancelled");
+        } else {
+            pressBack(instrumentation);
+        }
     }
 
     private static void exerciseGlobalMenu(ActivityScenario<MainActivity> scenario,
@@ -526,8 +553,27 @@ public final class UiInteractionScreenshotTest {
             SystemClock.sleep(160L);
             shots.capture("clip-viewer-still");
 
-            if (clickAccessibilityText(instrumentation, "‹")) shots.capture("clip-viewer-previous");
-            if (clickAccessibilityText(instrumentation, "›")) shots.capture("clip-viewer-next");
+            // The preceding REC interaction creates an MP4. Moving backward
+            // from the newest still opens that video and exposes its playback
+            // and frame-grab controls.
+            assertTrue("Clip viewer previous control was not clickable",
+                    clickAccessibilityText(instrumentation, "‹"));
+            SystemClock.sleep(900L);
+            shots.capture("clip-viewer-video");
+            if (clickAccessibilityText(instrumentation, "PAUSE")) {
+                shots.capture("clip-viewer-video-paused");
+            }
+            if (clickAccessibilityText(instrumentation, "PLAY")) {
+                shots.capture("clip-viewer-video-playing");
+            }
+            SystemClock.sleep(350L);
+            if (clickAccessibilityText(instrumentation, "GRAB FRAME")) {
+                SystemClock.sleep(120L);
+                shots.capture("clip-viewer-grab-frame");
+            }
+            assertTrue("Clip viewer next control was not clickable",
+                    clickAccessibilityText(instrumentation, "›"));
+            shots.capture("clip-viewer-next");
             if (clickAccessibilityText(instrumentation, "CLOSE")) {
                 SystemClock.sleep(100L);
                 shots.capture("clip-viewer-closed");
