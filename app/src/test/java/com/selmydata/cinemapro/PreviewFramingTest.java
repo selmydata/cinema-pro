@@ -59,6 +59,54 @@ public final class PreviewFramingTest {
     }
 
     @Test
+    public void touchCoordinatesRemainUnchangedForZeroRotation() {
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(0.25f, 0.75f,
+                100, 100, 0);
+        assertEquals(0.25f, p[0], EPSILON);
+        assertEquals(0.75f, p[1], EPSILON);
+    }
+
+    @Test
+    public void touchCoordinatesInvertNinetyDegreePreviewRotation() {
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(25f, 75f,
+                100, 100, 90);
+        assertEquals(0.75f, p[0], EPSILON);
+        assertEquals(0.75f, p[1], EPSILON);
+    }
+
+    @Test
+    public void touchCoordinatesInvertOneHundredEightyDegreePreviewRotation() {
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(25f, 75f,
+                100, 100, 180);
+        assertEquals(0.75f, p[0], EPSILON);
+        assertEquals(0.25f, p[1], EPSILON);
+    }
+
+    @Test
+    public void touchCoordinatesInvertTwoHundredSeventyDegreePreviewRotation() {
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(25f, 75f,
+                100, 100, 270);
+        assertEquals(0.25f, p[0], EPSILON);
+        assertEquals(0.25f, p[1], EPSILON);
+    }
+
+    @Test
+    public void touchCoordinatesClampToVisibleViewBounds() {
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(-10f, 120f,
+                100, 100, 0);
+        assertEquals(0f, p[0], EPSILON);
+        assertEquals(1f, p[1], EPSILON);
+    }
+
+    @Test
+    public void invalidViewSizeMapsToSensorCenter() {
+        float[] p = PreviewFraming.mapViewToSensorCoordinates(10f, 10f,
+                0, 0, 0);
+        assertEquals(0.5f, p[0], EPSILON);
+        assertEquals(0.5f, p[1], EPSILON);
+    }
+
+    @Test
     public void matchingAspectRatioRequiresNoCorrectionAfterFill() {
         float[] p = PreviewFraming.centerCropParameters(1120, 480, 2240, 960, 0);
 
