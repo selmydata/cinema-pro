@@ -1398,7 +1398,7 @@ public final class MainActivity extends Activity {
 
     private Size chooseDefaultPreviewSize(Camera2Capabilities caps) {
         if (caps == null) return null;
-        List<Size> sizes = caps.usefulPreviewSizes();
+        List<Size> sizes = caps.usefulVideoSizes();
         if (sizes.isEmpty()) return null;
 
         // Prefer a standard widescreen stream for the Cinema Pro viewfinder.

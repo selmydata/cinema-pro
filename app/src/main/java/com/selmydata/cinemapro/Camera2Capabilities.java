@@ -112,7 +112,14 @@ final class Camera2Capabilities {
         int[] videoStab = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES);
 
         Size[] sizes = map == null ? null : map.getOutputSizes(SurfaceTexture.class);
-        Size[] recorderSizes = map == null ? null : map.getOutputSizes(MediaRecorder.class);
+        Size[] recorderSizes = null;
+        if (map != null) {
+            try {
+                recorderSizes = map.getOutputSizes(MediaRecorder.class);
+            } catch (RuntimeException ignored) {
+                // Unsupported MediaRecorder stream metadata falls back to preview sizes.
+            }
+        }
         Map<Size, Long> minFrameDurations = new HashMap<>();
         if (map != null && recorderSizes != null) {
             for (Size size : recorderSizes) {
