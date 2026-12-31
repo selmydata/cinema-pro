@@ -2,12 +2,22 @@ package com.selmydata.cinemapro;
 
 import android.graphics.Rect;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.ColorSpaceTransform;
 import android.hardware.camera2.params.RggbChannelVector;
+import android.hardware.camera2.params.TonemapCurve;
 import android.os.Build;
+import android.util.Rational;
 import android.util.Range;
 
 /** Immutable snapshot of the Camera2 parameters currently applied to the viewfinder. */
 final class CameraParameters {
+    private static final ColorSpaceTransform IDENTITY_COLOR_TRANSFORM =
+            new ColorSpaceTransform(new Rational[]{
+                    new Rational(1, 1), new Rational(0, 1), new Rational(0, 1),
+                    new Rational(0, 1), new Rational(1, 1), new Rational(0, 1),
+                    new Rational(0, 1), new Rational(0, 1), new Rational(1, 1)
+            });
+
     final int awbMode;
     final int tonemapMode;
     final int afMode;
@@ -49,9 +59,13 @@ final class CameraParameters {
             builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
             builder.set(CaptureRequest.COLOR_CORRECTION_MODE,
                     CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX);
+            builder.set(CaptureRequest.COLOR_CORRECTION_TRANSFORM, IDENTITY_COLOR_TRANSFORM);
             builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, whiteBalanceGains);
         } else {
             builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
+            builder.set(CaptureRequest.COLOR_CORRECTION_MODE,
+                    CaptureRequest.COLOR_CORRECTION_MODE_FAST);
+            builder.set(CaptureRequest.COLOR_CORRECTION_TRANSFORM, null);
             builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, null);
         }
 
@@ -60,6 +74,17 @@ final class CameraParameters {
                         : CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
         builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
         builder.set(CaptureRequest.TONEMAP_MODE, tonemapMode);
+        if (tonemapMode == CaptureRequest.TONEMAP_MODE_PRESET_CURVE) {
+            builder.set(CaptureRequest.TONEMAP_PRESET_CURVE,
+                    CaptureRequest.TONEMAP_PRESET_CURVE_REC709);
+            builder.set(CaptureRequest.TONEMAP_CURVE, null);
+        } else if (tonemapMode == CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE) {
+            builder.set(CaptureRequest.TONEMAP_PRESET_CURVE, null);
+            builder.set(CaptureRequest.TONEMAP_CURVE, createContrastCurve());
+        } else {
+            builder.set(CaptureRequest.TONEMAP_PRESET_CURVE, null);
+            builder.set(CaptureRequest.TONEMAP_CURVE, null);
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio);
@@ -89,6 +114,26 @@ final class CameraParameters {
                 manualFocusDiopters != null && afMode == CaptureRequest.CONTROL_AF_MODE_OFF
                         ? manualFocusDiopters : null);
         builder.set(CaptureRequest.LENS_APERTURE, aperture);
+    }
+
+    private static TonemapCurve createContrastCurve() {
+        float[] channel = {
+                0f, 0f,
+                0.25f, 0.16f,
+                0.75f, 0.84f,
+                1f, 1f
+        };
+        return new TonemapCurve(channel, channel, channel);
+    }
+
+    static float[] normalizeWhiteBalanceGains(float red, float green, float blue, float tint) {
+        float minimum = Math.max(1f, Math.min(red, Math.min(green, blue)));
+        float tintFactor = Math.max(0.75f, Math.min(1.25f, 1f + tint / 100f));
+        return new float[]{
+                Math.max(1f, Math.min(8f, (red / minimum) * tintFactor)),
+                Math.max(1f, Math.min(8f, green / minimum)),
+                Math.max(1f, Math.min(8f, (blue / minimum) / tintFactor))
+        };
     }
 
     static long frameDurationNs(long exposureTimeNs, Range<Integer> fpsRange) {

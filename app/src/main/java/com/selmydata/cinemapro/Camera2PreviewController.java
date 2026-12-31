@@ -357,13 +357,9 @@ final class Camera2PreviewController implements AutoCloseable {
 
     void setCustomWhiteBalance(int kelvin, int tint) {
         float[] rgb = approximateWhiteBalanceRgb(Math.max(2000, Math.min(10000, kelvin)));
-        float green = Math.max(1f, rgb[1]);
-        float redGain = green / Math.max(1f, rgb[0]);
-        float blueGain = green / Math.max(1f, rgb[2]);
-        float tintFactor = Math.max(0.75f, Math.min(1.25f, 1f + tint / 100f));
-        redGain = Math.max(1f, Math.min(8f, redGain * tintFactor));
-        blueGain = Math.max(1f, Math.min(8f, blueGain / tintFactor));
-        whiteBalanceGains = new RggbChannelVector(redGain, 1f, 1f, blueGain);
+        float[] gains = CameraParameters.normalizeWhiteBalanceGains(
+                rgb[0], rgb[1], rgb[2], tint);
+        whiteBalanceGains = new RggbChannelVector(gains[0], gains[1], gains[1], gains[2]);
         awbMode = CaptureRequest.CONTROL_AWB_MODE_OFF;
         updateRepeatingRequest();
     }

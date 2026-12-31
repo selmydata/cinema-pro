@@ -15,6 +15,7 @@ final class VideoEncoderCapabilities {
         int fallback = fallbackBitrate(size.getWidth(), size.getHeight(), frameRate);
         int fps = Math.max(1, frameRate);
         Integer conservativeUpperBound = null;
+        Integer conservativeLowerBound = null;
         MediaCodecList codecList = new MediaCodecList(MediaCodecList.ALL_CODECS);
         for (MediaCodecInfo codec : codecList.getCodecInfos()) {
             if (!codec.isEncoder()) continue;
@@ -34,14 +35,18 @@ final class VideoEncoderCapabilities {
                 Range<Integer> range = video.getBitrateRange();
                 if (range == null) continue;
                 int upper = range.getUpper();
+                int lower = range.getLower();
                 conservativeUpperBound = conservativeUpperBound == null
                         ? upper : Math.min(conservativeUpperBound, upper);
+                conservativeLowerBound = conservativeLowerBound == null
+                        ? lower : Math.max(conservativeLowerBound, lower);
             } catch (IllegalArgumentException | IllegalStateException ignored) {
                 // A malformed vendor codec entry must not prevent recording.
             }
         }
-        return conservativeUpperBound == null ? fallback
-                : Math.max(2_000_000, Math.min(conservativeUpperBound, fallback));
+        if (conservativeUpperBound == null || conservativeLowerBound == null
+                || conservativeLowerBound > conservativeUpperBound) return fallback;
+        return Math.max(conservativeLowerBound, Math.min(conservativeUpperBound, fallback));
     }
 
     static int fallbackBitrate(int width, int height, int frameRate) {

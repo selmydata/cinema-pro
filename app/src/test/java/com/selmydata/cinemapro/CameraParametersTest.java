@@ -24,4 +24,20 @@ public final class CameraParametersTest {
     public void absentFpsRangeUsesThirtyFpsFallback() {
         assertEquals(33_333_334L, CameraParameters.frameDurationNs(1L, 30));
     }
+
+    @Test
+    public void customWhiteBalanceNormalizesEveryChannelAgainstTheMinimum() {
+        float[] gains = CameraParameters.normalizeWhiteBalanceGains(200f, 100f, 50f, 0);
+        assertEquals(4f, gains[0], 0.001f);
+        assertEquals(2f, gains[1], 0.001f);
+        assertEquals(1f, gains[2], 0.001f);
+    }
+
+    @Test
+    public void tintBalancesRedAndBlueAroundTheGreenChannel() {
+        float[] gains = CameraParameters.normalizeWhiteBalanceGains(100f, 100f, 100f, 20);
+        assertEquals(1.2f, gains[0], 0.001f);
+        assertEquals(1f, gains[1], 0.001f);
+        assertEquals(1f / 1.2f < 1f ? 1f : 1f / 1.2f, gains[2], 0.001f);
+    }
 }
