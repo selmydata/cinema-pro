@@ -1,6 +1,7 @@
 package com.selmydata.cinemapro;
 
 import android.content.Context;
+import android.content.ContentValues;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
@@ -12,10 +13,13 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.media.MediaRecorder;
+import android.media.MediaScannerConnection;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Environment;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Size;
@@ -25,7 +29,10 @@ import android.view.TextureView;
 import android.view.WindowManager;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -365,6 +372,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
             generation++;
             File finishedFile = outputFile;
+            String finishedProject = requestedProjectName;
             boolean saved = false;
             String failure = null;
             try {
@@ -394,11 +402,54 @@ final class Camera2VideoRecorder implements AutoCloseable {
             }
 
             if (saved) {
+                try {
+                    publishVideoToGallery(finishedFile, finishedProject);
+                } catch (IOException | RuntimeException e) {
+                    android.util.Log.w("CinemaProRecorder",
+                            "Video saved in the project folder but gallery indexing failed", e);
+                }
                 postStopped(finishedFile);
             } else {
                 postError(failure == null ? "Recording could not be saved" : failure);
             }
         });
+    }
+
+    private void publishVideoToGallery(File source, String projectName) throws IOException {
+        if (source == null || !source.isFile() || source.length() == 0) {
+            throw new IOException("Recording file is not available for gallery publishing");
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            MediaScannerConnection.scanFile(appContext, new String[]{source.getAbsolutePath()},
+                    new String[]{"video/mp4"}, null);
+            return;
+        }
+
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Video.Media.DISPLAY_NAME, source.getName());
+        values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+        values.put(MediaStore.Video.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_MOVIES + "/CinemaPro/" + safeFolderName(projectName));
+        values.put(MediaStore.Video.Media.IS_PENDING, 1);
+
+        Uri item = appContext.getContentResolver().insert(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+        if (item == null) throw new IOException("MediaStore refused the video");
+
+        try (InputStream input = new FileInputStream(source);
+             OutputStream output = appContext.getContentResolver().openOutputStream(item)) {
+            if (output == null) throw new IOException("Could not open gallery video stream");
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+            output.flush();
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.Video.Media.IS_PENDING, 0);
+            appContext.getContentResolver().update(item, publish, null, null);
+        } catch (IOException | RuntimeException e) {
+            appContext.getContentResolver().delete(item, null, null);
+            throw e;
+        }
     }
 
     private static Size chooseVideoSize(Size[] sizes, Size preferred, boolean requirePreferred) {
