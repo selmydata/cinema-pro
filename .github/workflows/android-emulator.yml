@@ -229,19 +229,35 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEVICE_DIR="/sdcard/Android/data/com.selmydata.cinemapro/files/Pictures/ci-ui-interactions"
+          APP_PACKAGE="com.selmydata.cinemapro"
+          APP_DIR="files/ci-ui-interactions"
           OUTPUT_DIR="$GITHUB_WORKSPACE/ci-ui-interactions"
-          if timeout 15s adb -s "$ANDROID_SERIAL" shell test -d "$DEVICE_DIR"; then
-            timeout 90s adb -s "$ANDROID_SERIAL" pull "$DEVICE_DIR" "$GITHUB_WORKSPACE"
-          else
-            echo "::error::The instrumentation run did not create its per-control screenshot directory."
-            timeout 15s adb -s "$ANDROID_SERIAL" shell ls -la               "/sdcard/Android/data/com.selmydata.cinemapro/files/Pictures" || true
+          mkdir -p "$OUTPUT_DIR"
+
+          # The instrumented test writes into the target app's private files
+          # directory. Use run-as + exec-out so collection works even when
+          # getExternalFilesDir() is unavailable on a headless emulator.
+          FILES="$(timeout 20s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls "$APP_DIR" 2>/dev/null | tr -d '\\r' || true)"
+          if [[ -z "$FILES" ]]; then
+            echo "::error::The interaction test did not create files/ci-ui-interactions."
+            timeout 15s adb -s "$ANDROID_SERIAL" shell run-as "$APP_PACKAGE" ls -la files || true
             exit 1
           fi
+
+          while IFS= read -r filename; do
+            [[ -n "$filename" ]] || continue
+            case "$filename" in
+              */*|.|..) echo "::error::Unsafe interaction artifact filename: $filename"; exit 1 ;;
+            esac
+            timeout 30s adb -s "$ANDROID_SERIAL" exec-out run-as "$APP_PACKAGE" cat "$APP_DIR/$filename" \
+              > "$OUTPUT_DIR/$filename"
+            test -s "$OUTPUT_DIR/$filename"
+          done <<< "$FILES"
+
           SCREENSHOT_COUNT="$(find "$OUTPUT_DIR" -type f -name '*.png' | wc -l | tr -d ' ')"
           echo "Captured $SCREENSHOT_COUNT per-control UI screenshots."
           if [[ "$SCREENSHOT_COUNT" -lt 1 ]]; then
-            echo "::error::No per-control interaction screenshots were pulled from the emulator."
+            echo "::error::No per-control interaction screenshots were retrieved."
             exit 1
           fi
           test -s "$OUTPUT_DIR/index.tsv"
@@ -409,7 +425,7 @@ jobs:
           ls -lh "$SCREENSHOT"
 
       - name: Upload verified UI screenshot
-        if: ${{ steps.capture_ui.outcome == 'success' }}
+        if: ${{ always() && steps.capture_ui.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: cinema-pro-api30-ui-screenshot-${{ github.sha }}
