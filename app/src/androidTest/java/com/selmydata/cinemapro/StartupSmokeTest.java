@@ -66,6 +66,18 @@ public final class StartupSmokeTest {
     public void sonyWorkspaceGeometryKeepsTheWholeTileStackOnScreen() {
         try (ActivityScenario<MainActivity> scenario =
                      ActivityScenario.launch(MainActivity.class)) {
+            AtomicBoolean finderLaidOut = new AtomicBoolean(false);
+            long layoutDeadline = SystemClock.elapsedRealtime() + 3000L;
+            while (SystemClock.elapsedRealtime() < layoutDeadline && !finderLaidOut.get()) {
+                scenario.onActivity(activity -> {
+                    View finder = activity.findViewById(R.id.surface_container);
+                    finderLaidOut.set(finder != null && finder.isLaidOut()
+                            && finder.getWidth() > 0 && finder.getHeight() > 0);
+                });
+                if (!finderLaidOut.get()) SystemClock.sleep(50L);
+            }
+            assertTrue("Sony viewfinder did not complete its 21:9 layout",
+                    finderLaidOut.get());
             scenario.onActivity(activity -> {
                 ScrollView panel = activity.findViewById(R.id.right);
                 View surface = activity.findViewById(R.id.surface_container);
