@@ -144,8 +144,9 @@ final class Camera2PreviewController implements AutoCloseable {
                 awbLockAvailable = Boolean.TRUE.equals(
                         c.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE));
                 minZoomRatio = 1f;
-                maxZoomRatio = valueOr(c.get(
-                        CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM), 1f);
+                Float maxDigitalZoom = c.get(
+                        CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
+                maxZoomRatio = maxDigitalZoom == null ? 1f : maxDigitalZoom;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     Range<Float> zoomRange = c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
                     if (zoomRange != null) {
