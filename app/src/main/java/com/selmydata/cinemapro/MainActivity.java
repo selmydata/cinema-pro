@@ -173,6 +173,7 @@ public final class MainActivity extends Activity {
     private boolean recording;
     private boolean recordingStarting;
     private boolean recordingPresentationActive;
+    private boolean activityResumed;
     private boolean tilesReady;
     private boolean meteredManualEnabled;
     private boolean levelEnabled = true;
@@ -184,6 +185,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -322,7 +324,11 @@ public final class MainActivity extends Activity {
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int w, int h) {
                 updatePreviewViewport();
             }
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) { return true; }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+                if (videoRecorder != null && videoRecorder.isBusy()) videoRecorder.stop();
+                if (previewController != null) previewController.stopPreview();
+                return true;
+            }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {
                 previewFrameReceived = true;
             }
@@ -1734,8 +1740,9 @@ public final class MainActivity extends Activity {
         Range<Integer> recordingFps = selectedFpsRange;
         recordingFrameRate = recordingFps == null ? 30 : recordingFps.getUpper();
         boolean highSpeed = selectedHighSpeedOption != null;
+        CameraParameters cameraParameters = previewController.snapshotParameters();
         previewController.stopPreview(() -> videoRecorder.start(selected, preview,
-                recordingSize, recordingFps, highSpeed, windFilterEnabled,
+                recordingSize, recordingFps, highSpeed, cameraParameters, windFilterEnabled,
                 selectedAudioInputDeviceId, getProjectName(), new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recordingStarting = false;
@@ -1907,6 +1914,8 @@ public final class MainActivity extends Activity {
     }
 
     private void startSelectedPreview() {
+        if (!activityResumed || recording || recordingStarting
+                || (videoRecorder != null && videoRecorder.isBusy())) return;
         previewFrameReceived = false;
         actualPreviewStreamSize = null;
         actualPreviewSensorOrientation = 0;
@@ -2006,6 +2015,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        activityResumed = true;
         if (recording) {
             uiHandler.removeCallbacks(timecodeRunnable);
             uiHandler.post(timecodeRunnable);
@@ -2016,14 +2026,21 @@ public final class MainActivity extends Activity {
                     androidx.core.content.ContextCompat.RECEIVER_EXPORTED);
             batteryReceiverRegistered = true;
         }
+        if (!recording && !recordingStarting
+                && (videoRecorder == null || !videoRecorder.isBusy())) {
+            startSelectedPreview();
+        }
     }
 
     @Override protected void onPause() {
+        activityResumed = false;
         uiHandler.removeCallbacks(timecodeRunnable);
         if (batteryReceiverRegistered) {
             try { unregisterReceiver(batteryReceiver); } catch (IllegalArgumentException ignored) {}
             batteryReceiverRegistered = false;
         }
+        if (videoRecorder != null && videoRecorder.isBusy()) videoRecorder.stop();
+        if (previewController != null) previewController.stopPreview();
         super.onPause();
     }
 

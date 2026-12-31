@@ -52,7 +52,7 @@ final class Camera2PreviewController implements AutoCloseable {
     private CameraCaptureSession session;
     private CaptureRequest.Builder previewRequest;
     private Surface surface;
-    private Rect activeArray;
+    private volatile Rect activeArray;
     private int maxAfRegions;
     private int maxAeRegions;
     private volatile float zoomRatio = 1f;
@@ -250,48 +250,15 @@ final class Camera2PreviewController implements AutoCloseable {
         }
     }
 
+    CameraParameters snapshotParameters() {
+        return new CameraParameters(awbMode, tonemapMode, afMode,
+                exposureCompensation, manualIso, manualExposureNs,
+                manualFocusDiopters, aperture, targetFpsRange,
+                videoStabilization, whiteBalanceGains, zoomRatio, activeArray);
+    }
+
     private void applyRequestValues(CaptureRequest.Builder builder) {
-        builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
-        if (whiteBalanceGains != null) {
-            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
-            builder.set(CaptureRequest.COLOR_CORRECTION_MODE,
-                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX);
-            builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, whiteBalanceGains);
-        } else {
-            builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
-            builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, null);
-        }
-        builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-                videoStabilization ? CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
-                        : CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
-        builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
-        builder.set(CaptureRequest.TONEMAP_MODE, tonemapMode);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio);
-            builder.set(CaptureRequest.SCALER_CROP_REGION, null);
-        } else {
-            builder.set(CaptureRequest.SCALER_CROP_REGION, currentCropRegion());
-        }
-
-        if (manualIso != null && manualExposureNs != null) {
-            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
-            builder.set(CaptureRequest.SENSOR_SENSITIVITY, manualIso);
-            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, manualExposureNs);
-            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, null);
-        } else {
-            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
-            builder.set(CaptureRequest.SENSOR_SENSITIVITY, null);
-            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, null);
-            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
-                    exposureCompensation);
-        }
-
-        builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-                manualIso == null ? targetFpsRange : null);
-        builder.set(CaptureRequest.LENS_FOCUS_DISTANCE,
-                manualFocusDiopters != null && afMode == CaptureRequest.CONTROL_AF_MODE_OFF
-                        ? manualFocusDiopters : null);
-        builder.set(CaptureRequest.LENS_APERTURE, aperture);
+        snapshotParameters().applyTo(builder);
     }
 
     private void updateRepeatingRequest() {

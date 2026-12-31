@@ -1,0 +1,115 @@
+package com.selmydata.cinemapro;
+
+import android.graphics.Rect;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.RggbChannelVector;
+import android.os.Build;
+import android.util.Range;
+
+/** Immutable snapshot of the Camera2 parameters currently applied to the viewfinder. */
+final class CameraParameters {
+    final int awbMode;
+    final int tonemapMode;
+    final int afMode;
+    final Integer exposureCompensation;
+    final Integer manualIso;
+    final Long manualExposureNs;
+    final Float manualFocusDiopters;
+    final Float aperture;
+    final Range<Integer> targetFpsRange;
+    final boolean videoStabilization;
+    final RggbChannelVector whiteBalanceGains;
+    final float zoomRatio;
+    final Rect activeArray;
+
+    CameraParameters(int awbMode, int tonemapMode, int afMode,
+            Integer exposureCompensation, Integer manualIso, Long manualExposureNs,
+            Float manualFocusDiopters, Float aperture, Range<Integer> targetFpsRange,
+            boolean videoStabilization, RggbChannelVector whiteBalanceGains,
+            float zoomRatio, Rect activeArray) {
+        this.awbMode = awbMode;
+        this.tonemapMode = tonemapMode;
+        this.afMode = afMode;
+        this.exposureCompensation = exposureCompensation;
+        this.manualIso = manualIso;
+        this.manualExposureNs = manualExposureNs;
+        this.manualFocusDiopters = manualFocusDiopters;
+        this.aperture = aperture;
+        this.targetFpsRange = targetFpsRange;
+        this.videoStabilization = videoStabilization;
+        this.whiteBalanceGains = whiteBalanceGains;
+        this.zoomRatio = Math.max(1f, zoomRatio);
+        this.activeArray = activeArray == null ? null : new Rect(activeArray);
+    }
+
+    void applyTo(CaptureRequest.Builder builder) {
+        builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+
+        if (whiteBalanceGains != null) {
+            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
+            builder.set(CaptureRequest.COLOR_CORRECTION_MODE,
+                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX);
+            builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, whiteBalanceGains);
+        } else {
+            builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
+            builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, null);
+        }
+
+        builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                videoStabilization ? CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                        : CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+        builder.set(CaptureRequest.CONTROL_AF_MODE, afMode);
+        builder.set(CaptureRequest.TONEMAP_MODE, tonemapMode);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio);
+            builder.set(CaptureRequest.SCALER_CROP_REGION, null);
+        } else {
+            builder.set(CaptureRequest.SCALER_CROP_REGION, cropRegion(activeArray, zoomRatio));
+        }
+
+        if (manualIso != null && manualExposureNs != null) {
+            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+            builder.set(CaptureRequest.SENSOR_SENSITIVITY, manualIso);
+            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, manualExposureNs);
+            builder.set(CaptureRequest.SENSOR_FRAME_DURATION,
+                    frameDurationNs(manualExposureNs, targetFpsRange));
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, null);
+            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, null);
+        } else {
+            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+            builder.set(CaptureRequest.SENSOR_SENSITIVITY, null);
+            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, null);
+            builder.set(CaptureRequest.SENSOR_FRAME_DURATION, null);
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation);
+            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetFpsRange);
+        }
+
+        builder.set(CaptureRequest.LENS_FOCUS_DISTANCE,
+                manualFocusDiopters != null && afMode == CaptureRequest.CONTROL_AF_MODE_OFF
+                        ? manualFocusDiopters : null);
+        builder.set(CaptureRequest.LENS_APERTURE, aperture);
+    }
+
+    static long frameDurationNs(long exposureTimeNs, Range<Integer> fpsRange) {
+        int fps = fpsRange == null ? 30 : Math.max(1, fpsRange.getUpper());
+        long framePeriodNs = (1_000_000_000L + fps - 1L) / fps;
+        return Math.max(Math.max(1L, exposureTimeNs), framePeriodNs);
+    }
+
+    private static Rect cropRegion(Rect activeArray, float zoomRatio) {
+        if (activeArray == null || activeArray.width() <= 0 || activeArray.height() <= 0) {
+            return null;
+        }
+        float ratio = Math.max(1f, zoomRatio);
+        int width = Math.max(2, Math.round(activeArray.width() / ratio));
+        int height = Math.max(2, Math.round(activeArray.height() / ratio));
+        int left = activeArray.centerX() - width / 2;
+        int top = activeArray.centerY() - height / 2;
+        left = Math.max(activeArray.left, left);
+        top = Math.max(activeArray.top, top);
+        int right = Math.min(activeArray.right, left + width);
+        int bottom = Math.min(activeArray.bottom, top + height);
+        return new Rect(left, top, right, bottom);
+    }
+}

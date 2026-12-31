@@ -57,7 +57,9 @@ final class Camera2VideoRecorder implements AutoCloseable {
     private volatile boolean closed;
     private File outputFile;
     private Listener listener;
-    private int generation;
+    private volatile int generation;
+    private volatile boolean stopping;
+    private CameraParameters requestedCameraParameters;
     private Size requestedVideoSize;
     private Range<Integer> requestedFpsRange;
     private boolean highSpeedRecording;
@@ -99,12 +101,14 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     void start(CameraController.LensCandidate lens, TextureView view,
                Size requestedSize, Range<Integer> fpsRange, boolean highSpeed,
-               boolean noiseSuppression, int audioDeviceId, String projectName, Listener listener) {
-        if (closed || recording || preparing) return;
+               CameraParameters cameraParameters, boolean noiseSuppression,
+               int audioDeviceId, String projectName, Listener listener) {
+        if (closed || stopping || recording || preparing) return;
         preparing = true;
         this.listener = listener;
         requestedVideoSize = requestedSize;
         requestedFpsRange = fpsRange;
+        requestedCameraParameters = cameraParameters;
         requestedNoiseSuppression = noiseSuppression;
         requestedAudioDeviceId = audioDeviceId;
         requestedProjectName = safeFolderName(projectName);
@@ -124,7 +128,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
         if (closed || request != generation) return;
         SurfaceTexture texture = view.getSurfaceTexture();
         if (texture == null) {
-            postError("Preview surface is not ready");
+            fail("Preview surface is not ready");
             return;
         }
 
@@ -136,7 +140,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
                     : map.getOutputSizes(MediaRecorder.class), requestedVideoSize,
                     highSpeedRecording);
             if (size == null) {
-                postError("Camera does not expose a MediaRecorder output size");
+                fail("Camera does not expose a MediaRecorder output size");
                 return;
             }
 
@@ -144,7 +148,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
             if (movies == null) movies = new File(appContext.getFilesDir(), "Movies");
             File folder = new File(new File(movies, "CinemaPro"), requestedProjectName);
             if (!folder.exists() && !folder.mkdirs()) {
-                postError("Cannot create the Cinema Pro clip folder");
+                fail("Cannot create the Cinema Pro clip folder");
                 return;
             }
             outputFile = new File(folder, "CinemaPro-" + System.currentTimeMillis() + ".mp4");
@@ -161,7 +165,6 @@ final class Camera2VideoRecorder implements AutoCloseable {
                 @Override public void onOpened(CameraDevice opened) {
                     if (closed || request != generation) {
                         opened.close();
-                        cleanup(false);
                         return;
                     }
                     device = opened;
@@ -170,11 +173,13 @@ final class Camera2VideoRecorder implements AutoCloseable {
                 @Override public void onDisconnected(CameraDevice camera) {
                     camera.close();
                     if (device == camera) device = null;
+                    if (closed || request != generation) return;
                     fail("Camera disconnected during recording setup");
                 }
                 @Override public void onError(CameraDevice camera, int error) {
                     camera.close();
                     if (device == camera) device = null;
+                    if (closed || request != generation) return;
                     fail("Camera open error " + error);
                 }
             }, worker);
@@ -234,7 +239,6 @@ final class Camera2VideoRecorder implements AutoCloseable {
             @Override public void onConfigured(CameraCaptureSession configured) {
                 if (closed || request != generation) {
                     configured.close();
-                    cleanup(false);
                     return;
                 }
                 session = configured;
@@ -243,11 +247,23 @@ final class Camera2VideoRecorder implements AutoCloseable {
                             camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
                     builder.addTarget(previewSurface);
                     builder.addTarget(recorderSurface);
-                    builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
-                    builder.set(CaptureRequest.CONTROL_AF_MODE,
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
-                    if (requestedFpsRange != null) {
-                        builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, requestedFpsRange);
+                    if (highSpeedRecording) {
+                        // Constrained high-speed sessions only accept a restricted request set.
+                        builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                        builder.set(CaptureRequest.CONTROL_AF_MODE,
+                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+                        if (requestedFpsRange != null) {
+                            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, requestedFpsRange);
+                        }
+                    } else if (requestedCameraParameters != null) {
+                        requestedCameraParameters.applyTo(builder);
+                    } else {
+                        builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                        builder.set(CaptureRequest.CONTROL_AF_MODE,
+                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+                        if (requestedFpsRange != null) {
+                            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, requestedFpsRange);
+                        }
                     }
                     if (highSpeedRecording
                             && configured instanceof CameraConstrainedHighSpeedCaptureSession) {
@@ -271,6 +287,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
             @Override public void onConfigureFailed(CameraCaptureSession failed) {
                 failed.close();
+                if (closed || request != generation) return;
                 fail("Camera HAL rejected the recording session");
             }
         };
@@ -298,30 +315,53 @@ final class Camera2VideoRecorder implements AutoCloseable {
     }
 
     void stop() {
-        if (!recording && session == null) return;
+        if (closed || stopping) return;
+        stopping = true;
         worker.post(() -> {
             worker.removeCallbacks(audioLevelPoll);
+            boolean wasRecording = recording;
+            boolean hadWork = preparing || recording || session != null
+                    || device != null || recorder != null;
+            if (!hadWork) {
+                stopping = false;
+                return;
+            }
+
+            generation++;
             File finishedFile = outputFile;
             boolean saved = false;
+            String failure = null;
             try {
                 if (session != null) {
                     try { session.stopRepeating(); } catch (Exception ignored) {}
                     try { session.abortCaptures(); } catch (Exception ignored) {}
                 }
-                if (recorder != null && recording) {
-                    recorder.stop();
-                    saved = finishedFile != null && finishedFile.exists()
-                            && finishedFile.length() > 0;
+                if (wasRecording) {
+                    if (recorder == null) {
+                        failure = "Recording stopped without an active encoder";
+                    } else {
+                        recorder.stop();
+                        saved = finishedFile != null && finishedFile.isFile()
+                                && finishedFile.length() > 0;
+                        if (!saved) failure = "The recording did not produce a valid video file";
+                    }
+                } else {
+                    failure = "Recording setup was cancelled";
                 }
             } catch (RuntimeException e) {
-                if (finishedFile != null) finishedFile.delete();
-                postError("Recording was too short or the encoder failed: " + e.getMessage());
+                failure = "Recording was too short or the encoder failed: " + e.getMessage();
             } finally {
                 recording = false;
                 preparing = false;
-                cleanup(false);
+                cleanup(!saved);
+                stopping = false;
             }
-            if (saved) postStopped(finishedFile);
+
+            if (saved) {
+                postStopped(finishedFile);
+            } else {
+                postError(failure == null ? "Recording could not be saved" : failure);
+            }
         });
     }
 
@@ -352,7 +392,8 @@ final class Camera2VideoRecorder implements AutoCloseable {
         recording = false;
         preparing = false;
         worker.removeCallbacks(audioLevelPoll);
-        cleanup(false);
+        cleanup(true);
+        stopping = false;
         postError(message);
     }
 
@@ -380,6 +421,8 @@ final class Camera2VideoRecorder implements AutoCloseable {
             previewSurface = null;
         }
         if (deleteIncomplete && outputFile != null) outputFile.delete();
+        outputFile = null;
+        requestedCameraParameters = null;
     }
 
     private void postStarted(File file) {
@@ -404,15 +447,23 @@ final class Camera2VideoRecorder implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        generation++;
+        stopping = true;
         worker.post(() -> {
             worker.removeCallbacks(audioLevelPoll);
+            File finishedFile = outputFile;
+            boolean saved = false;
             if (recording && recorder != null) {
-                try { recorder.stop(); } catch (Exception ignored) {}
+                try {
+                    recorder.stop();
+                    saved = finishedFile != null && finishedFile.isFile()
+                            && finishedFile.length() > 0;
+                } catch (Exception ignored) {
+                }
             }
             recording = false;
             preparing = false;
-            cleanup(false);
+            generation++;
+            cleanup(!saved);
         });
         thread.quitSafely();
     }
