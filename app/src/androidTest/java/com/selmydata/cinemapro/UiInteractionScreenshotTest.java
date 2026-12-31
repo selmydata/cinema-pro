@@ -740,28 +740,35 @@ public final class UiInteractionScreenshotTest {
                     writer.write("file\tinteraction\n");
                     for (String line : manifest) writer.write(line + "\n");
                 }
+                int pngCount = 0;
+                File[] captures = directory.listFiles();
+                if (captures != null) {
+                    for (File capture : captures) {
+                        if (capture.isFile() && capture.getName().endsWith(".png")) pngCount++;
+                    }
+                }
+                assertTrue("No per-control UI screenshots were created", pngCount > 0);
 
-                // Gradle removes the target APK after connectedDebugAndroidTest.
-                // Export while the package is still installed: run-as reads the
-                // app-private files, while the outer shell redirects the archive
-                // into shared storage that remains available after test cleanup.
+                // Gradle removes the app and test packages after connectedDebugAndroidTest.
+                // Export before this test returns: run-as can still read app-private files,
+                // and the shell redirects the archive into shared storage for adb pull.
                 String command = "mkdir -p /sdcard/Download && "
                         + "run-as com.selmydata.cinemapro sh -c "
                         + "'cd files/ci-ui-interactions && tar -cf - .' "
                         + "2>&1 > /sdcard/Download/cinema-pro-ci-ui-interactions.tar "
                         + "&& echo CI_INTERACTION_ARCHIVE_EXPORTED";
-                StringBuilder output = new StringBuilder();
-                try (ParcelFileDescriptor descriptor =
-                             instrumentation.getUiAutomation().executeShellCommand(command);
-                     FileInputStream input = new FileInputStream(descriptor.getFileDescriptor());
-                     ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                ByteArrayOutputStream result = new ByteArrayOutputStream();
+                ParcelFileDescriptor descriptor =
+                        instrumentation.getUiAutomation().executeShellCommand(command);
+                try (ParcelFileDescriptor.AutoCloseInputStream input =
+                             new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
                     byte[] buffer = new byte[4096];
                     int count;
-                    while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
-                    output.append(bytes.toString("UTF-8"));
+                    while ((count = input.read(buffer)) != -1) result.write(buffer, 0, count);
                 }
-                assertTrue("Could not export interaction screenshot archive: " + output,
-                        output.toString().contains("CI_INTERACTION_ARCHIVE_EXPORTED"));
+                String commandOutput = result.toString("UTF-8");
+                assertTrue("Could not export interaction screenshot archive: " + commandOutput,
+                        commandOutput.contains("CI_INTERACTION_ARCHIVE_EXPORTED"));
             } catch (Exception e) {
                 throw new AssertionError("Could not preserve per-control interaction screenshots", e);
             }
