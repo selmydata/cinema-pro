@@ -268,6 +268,20 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     private void applyRequestValues(CaptureRequest.Builder builder) {
+        if (session instanceof CameraConstrainedHighSpeedCaptureSession) {
+            // Constrained high-speed requests support only a restricted key set.
+            // Keep setting changes valid instead of applying manual sensor/WB/AF keys.
+            builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+            builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+            if (targetFpsRange != null) {
+                builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetFpsRange);
+            }
+            builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                    videoStabilization ? CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                            : CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+            builder.set(CaptureRequest.SCALER_CROP_REGION, currentCropRegion());
+            return;
+        }
         snapshotParameters().applyTo(builder);
     }
 
