@@ -134,30 +134,68 @@ final class CameraParameters {
         return new TonemapCurve(channel, channel, channel);
     }
 
-    static float[] normalizeWhiteBalanceGains(float red, float green, float blue, float tint) {
-        float safeRed = positiveFiniteOrOne(red);
-        float safeGreen = positiveFiniteOrOne(green);
-        float safeBlue = positiveFiniteOrOne(blue);
-        float tintFactor = Math.max(0.75f, Math.min(1.25f, 1f + tint / 100f));
+    /**
+     * Approximate RGGB white-balance gains relative to a neutral 5600K reference.
+     * Positive tint moves toward magenta by raising red and blue together;
+     * negative tint moves toward green. The minimum gain is normalized to 1,
+     * matching Camera2 RggbChannelVector's supported lower bound.
+     */
+    static float[] whiteBalanceGainsForKelvin(int kelvin, int tint) {
+        float[] reference = approximateTemperatureRgb(5600);
+        float[] target = approximateTemperatureRgb(Math.max(2000, Math.min(10000, kelvin)));
 
-        float adjustedRed = safeRed * tintFactor;
-        float adjustedGreen = safeGreen;
-        float adjustedBlue = safeBlue / tintFactor;
-        float minimum = Math.min(adjustedRed, Math.min(adjustedGreen, adjustedBlue));
-        float normalization = 1f / minimum;
+        float red = reference[0] / target[0];
+        float green = reference[1] / target[1];
+        float blue = reference[2] / target[2];
 
+        int boundedTint = Math.max(-100, Math.min(100, tint));
+        float tintScale = (float) Math.pow(2.0, boundedTint / 200.0);
+        red *= tintScale;
+        blue *= tintScale;
+
+        float minimum = Math.min(red, Math.min(green, blue));
+        if (!Float.isFinite(minimum) || minimum <= 0f) {
+            return new float[]{1f, 1f, 1f};
+        }
+        red /= minimum;
+        green /= minimum;
+        blue /= minimum;
         return new float[]{
-                clampGain(adjustedRed * normalization),
-                clampGain(adjustedGreen * normalization),
-                clampGain(adjustedBlue * normalization)
+                clampCameraGain(red),
+                clampCameraGain(green),
+                clampCameraGain(blue)
         };
     }
 
-    private static float positiveFiniteOrOne(float value) {
-        return Float.isFinite(value) && value > 0f ? value : 1f;
+    private static float[] approximateTemperatureRgb(int kelvin) {
+        double temperature = Math.max(20, Math.min(100, kelvin / 100.0));
+        double red;
+        double green;
+        double blue;
+        if (temperature <= 66.0) {
+            red = 255.0;
+            green = 99.4708025861 * Math.log(temperature) - 161.1195681661;
+            blue = temperature <= 19.0 ? 1.0
+                    : 138.5177312231 * Math.log(temperature - 10.0) - 305.0447927307;
+        } else {
+            red = 329.698727446 * Math.pow(temperature - 60.0, -0.1332047592);
+            green = 288.1221695283 * Math.pow(temperature - 60.0, -0.0755148492);
+            blue = 255.0;
+        }
+        return new float[]{
+                clampRgb(red),
+                clampRgb(green),
+                clampRgb(blue)
+        };
     }
 
-    private static float clampGain(float value) {
+    private static float clampRgb(double value) {
+        if (!Double.isFinite(value)) return 1f;
+        return (float) Math.max(1.0, Math.min(255.0, value));
+    }
+
+    private static float clampCameraGain(float value) {
+        if (!Float.isFinite(value)) return 1f;
         return Math.max(1f, Math.min(8f, value));
     }
 

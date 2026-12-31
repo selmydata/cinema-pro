@@ -415,35 +415,11 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     void setCustomWhiteBalance(int kelvin, int tint) {
-        float[] rgb = approximateWhiteBalanceRgb(Math.max(2000, Math.min(10000, kelvin)));
-        float[] gains = CameraParameters.normalizeWhiteBalanceGains(
-                rgb[0], rgb[1], rgb[2], tint);
+        float[] gains = CameraParameters.whiteBalanceGainsForKelvin(kelvin, tint);
         whiteBalanceGains = new RggbChannelVector(gains[0], gains[1], gains[1], gains[2]);
         awbMode = CaptureRequest.CONTROL_AWB_MODE_OFF;
         awbLock = false;
         updateRepeatingRequest();
-    }
-
-    private static float[] approximateWhiteBalanceRgb(int kelvin) {
-        double temperature = kelvin / 100.0;
-        double red;
-        double green;
-        double blue;
-        if (temperature <= 66.0) {
-            red = 255.0;
-            green = 99.4708025861 * Math.log(temperature) - 161.1195681661;
-            blue = temperature <= 19.0 ? 0.0
-                    : 138.5177312231 * Math.log(temperature - 10.0) - 305.0447927307;
-        } else {
-            red = 329.698727446 * Math.pow(temperature - 60.0, -0.1332047592);
-            green = 288.1221695283 * Math.pow(temperature - 60.0, -0.0755148492);
-            blue = 255.0;
-        }
-        return new float[]{
-                (float) Math.max(1.0, Math.min(255.0, red)),
-                (float) Math.max(1.0, Math.min(255.0, green)),
-                (float) Math.max(1.0, Math.min(255.0, blue))
-        };
     }
 
     void setVideoStabilization(boolean enabled) {
