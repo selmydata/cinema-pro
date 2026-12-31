@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compact Cinema Pro control geometry for 360dp-tall landscape phones. -->
+    <dimen name="cinema_pro_setting_frame_width">200dp</dimen>
+    <dimen name="cinema_pro_setting_frame_horizontal_margin_start">8dp</dimen>
+    <dimen name="cinema_pro_setting_frame_horizontal_margin_end">10dp</dimen>
+    <dimen name="cinema_pro_setting_frame_horizontal_padding">4dp</dimen>
+    <dimen name="cinema_pro_setting_frame_title_width">44dp</dimen>
+    <dimen name="cinema_pro_setting_frame_project_info_height">30dp</dimen>
+    <dimen name="cinema_pro_setting_frame_project_setting_height_density_larger_than_420">34dp</dimen>
+    <dimen name="cinema_pro_setting_frame_project_setting_height_density_no_larger_than_420">36dp</dimen>
+    <dimen name="cinema_pro_setting_frame_clip_info_height">22dp</dimen>
+    <dimen name="cinema_pro_setting_frame_clip_setting_height_density_larger_than_420">34dp</dimen>
+    <dimen name="cinema_pro_setting_frame_clip_setting_height_density_no_larger_than_420">36dp</dimen>
+    <dimen name="cinema_pro_setting_frame_divider_width">1dp</dimen>
+    <dimen name="cinema_pro_setting_frame_button_two_line_divider_height">1dp</dimen>
+    <dimen name="cinema_pro_setting_frame_button_two_line_vertical_padding">2dp</dimen>
+
+    <!-- Keep the Sony status information on one compact line, with air before DISP. -->
+    <dimen name="cinema_pro_clip_info_frame_top_margin">6dp</dimen>
+    <dimen name="cinema_pro_clip_info_frame_bottom_margin">6dp</dimen>
+    <dimen name="cinema_pro_clip_info_audio_level_width">84dp</dimen>
+    <dimen name="cinema_pro_clip_info_item_time_code_margin_start">6dp</dimen>
+    <dimen name="cinema_pro_clip_info_item_margin_start">9dp</dimen>
+    <dimen name="cinema_pro_clip_info_item_title_height">14dp</dimen>
+    <dimen name="cinema_pro_clip_info_item_value_height">16dp</dimen>
+    <dimen name="cinema_pro_clip_info_battery_value_width">32dp</dimen>
+    <dimen name="cinema_pro_clip_info_memory_value_width">46dp</dimen>
+    <dimen name="cinema_pro_clip_info_recording_time_code_width">92dp</dimen>
+    <dimen name="cinema_pro_clip_info_time_code_width">84dp</dimen>
+    <dimen name="cinema_pro_spirit_level_whole_width">46dp</dimen>
+    <dimen name="cinema_pro_disp_button_width">48dp</dimen>
+    <dimen name="cinema_pro_disp_button_height">28dp</dimen>
+    <dimen name="cinema_pro_state_clips_height">36dp</dimen>
+</resources>
