@@ -206,6 +206,14 @@ public final class StartupSmokeTest {
                 } finally {
                     try { retriever.release(); } catch (java.io.IOException | RuntimeException ignored) {}
                 }
+
+                ClipBillboardView reel = activity.findViewById(R.id.view_clip_billboard);
+                assertNotNull("Recorded clip reel is missing", reel);
+                reel.refreshClips();
+                View thumbnailStrip = reel.findViewById(R.id.thumbnail_container);
+                assertNotNull("Recorded clip thumbnail strip is missing", thumbnailStrip);
+                assertTrue("A completed MP4 was not added to the visible reel",
+                        ((android.view.ViewGroup) thumbnailStrip).getChildCount() > 0);
             });
         }
     }
