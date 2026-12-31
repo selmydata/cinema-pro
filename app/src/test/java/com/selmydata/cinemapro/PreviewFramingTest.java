@@ -2,8 +2,6 @@ package com.selmydata.cinemapro;
 
 import static org.junit.Assert.assertEquals;
 
-import android.util.Size;
-
 import org.junit.Test;
 
 public final class PreviewFramingTest {
@@ -28,8 +26,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void centerCropsSixteenByNineIntoSonyTwentyOneByNineViewport() {
-        float[] scale = PreviewFraming.centerCropScale(
-                1124, 481, new Size(1920, 1080), 0);
+        float[] scale = PreviewFraming.centerCropScale(1124, 481, 1920, 1080, 0);
 
         assertEquals(1f, scale[0], EPSILON);
         assertEquals((1124f / 481f) / (16f / 9f), scale[1], EPSILON);
@@ -37,8 +34,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void centerCropsFourByThreeIntoSonyTwentyOneByNineViewport() {
-        float[] scale = PreviewFraming.centerCropScale(
-                1124, 481, new Size(1440, 1080), 0);
+        float[] scale = PreviewFraming.centerCropScale(1124, 481, 1440, 1080, 0);
 
         assertEquals(1f, scale[0], EPSILON);
         assertEquals((1124f / 481f) / (4f / 3f), scale[1], EPSILON);
@@ -46,8 +42,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void rotatedPortraitBufferIsFramedAsLandscapeAfterRotation() {
-        float[] scale = PreviewFraming.centerCropScale(
-                1124, 481, new Size(1080, 1920), 90);
+        float[] scale = PreviewFraming.centerCropScale(1124, 481, 1080, 1920, 90);
 
         assertEquals(1f, scale[0], EPSILON);
         assertEquals((1124f / 481f) / (16f / 9f), scale[1], EPSILON);
@@ -55,8 +50,7 @@ public final class PreviewFramingTest {
 
     @Test
     public void matchingAspectRatioDoesNotScaleOrCrop() {
-        float[] scale = PreviewFraming.centerCropScale(
-                1120, 480, new Size(2240, 960), 0);
+        float[] scale = PreviewFraming.centerCropScale(1120, 480, 2240, 960, 0);
 
         assertEquals(1f, scale[0], EPSILON);
         assertEquals(1f, scale[1], EPSILON);

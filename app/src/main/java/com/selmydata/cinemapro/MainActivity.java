@@ -1293,8 +1293,10 @@ public final class MainActivity extends Activity {
         int relativeRotationDegrees = PreviewFraming.relativeRotationDegrees(
                 actualPreviewSensorOrientation, displayRotationDegrees,
                 actualPreviewFrontFacing);
+        int streamWidth = geometrySize == null ? 16 : geometrySize.getWidth();
+        int streamHeight = geometrySize == null ? 9 : geometrySize.getHeight();
         Matrix crop = PreviewFraming.createCenterCropTransform(
-                width, height, geometrySize, relativeRotationDegrees);
+                width, height, streamWidth, streamHeight, relativeRotationDegrees);
         preview.setTransform(crop);
 
         if (touchFocusView != null) {

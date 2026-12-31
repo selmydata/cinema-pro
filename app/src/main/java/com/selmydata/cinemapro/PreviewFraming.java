@@ -1,7 +1,6 @@
 package com.selmydata.cinemapro;
 
 import android.graphics.Matrix;
-import android.util.Size;
 import android.view.Surface;
 
 /**
@@ -38,15 +37,15 @@ final class PreviewFraming {
      * TextureView initially maps its buffer into the view bounds; one axis must
      * be enlarged to remove that non-uniform stretch and produce a center crop.
      */
-    static float[] centerCropScale(int viewWidth, int viewHeight, Size streamSize,
+    static float[] centerCropScale(int viewWidth, int viewHeight,
+                                   int streamWidth, int streamHeight,
                                    int rotationDegrees) {
-        if (viewWidth <= 0 || viewHeight <= 0 || streamSize == null
-                || streamSize.getWidth() <= 0 || streamSize.getHeight() <= 0) {
+        if (viewWidth <= 0 || viewHeight <= 0 || streamWidth <= 0 || streamHeight <= 0) {
             return new float[]{1f, 1f};
         }
 
         float viewAspect = viewWidth / (float) viewHeight;
-        float streamAspect = streamSize.getWidth() / (float) streamSize.getHeight();
+        float streamAspect = streamWidth / (float) streamHeight;
         float displayedStreamAspect = normalizeDegrees(rotationDegrees) % 180 == 0
                 ? streamAspect : 1f / streamAspect;
 
@@ -60,7 +59,8 @@ final class PreviewFraming {
     }
 
     static Matrix createCenterCropTransform(int viewWidth, int viewHeight,
-                                             Size streamSize, int rotationDegrees) {
+                                             int streamWidth, int streamHeight,
+                                             int rotationDegrees) {
         Matrix transform = new Matrix();
         if (viewWidth <= 0 || viewHeight <= 0) return transform;
 
@@ -69,7 +69,8 @@ final class PreviewFraming {
         int rotation = normalizeDegrees(rotationDegrees);
         transform.setRotate(rotation, centerX, centerY);
 
-        float[] scale = centerCropScale(viewWidth, viewHeight, streamSize, rotation);
+        float[] scale = centerCropScale(viewWidth, viewHeight,
+                streamWidth, streamHeight, rotation);
         transform.postScale(scale[0], scale[1], centerX, centerY);
         return transform;
     }
