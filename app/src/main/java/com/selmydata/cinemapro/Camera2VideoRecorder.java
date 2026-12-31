@@ -150,7 +150,9 @@ final class Camera2VideoRecorder implements AutoCloseable {
                     : highSpeedRecording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                     ? map.getHighSpeedVideoSizes()
                     : map.getOutputSizes(MediaRecorder.class);
-            Size size = chooseVideoSize(recordingSizes, requestedVideoSize, highSpeedRecording);
+            int frameRate = requestedFpsRange == null ? 30 : requestedFpsRange.getUpper();
+            Size size = chooseVideoSize(recordingSizes, requestedVideoSize,
+                    highSpeedRecording, frameRate);
             if (size == null) {
                 fail("Camera does not expose a MediaRecorder output size");
                 return;
@@ -452,20 +454,29 @@ final class Camera2VideoRecorder implements AutoCloseable {
         }
     }
 
-    private static Size chooseVideoSize(Size[] sizes, Size preferred, boolean requirePreferred) {
+    private static Size chooseVideoSize(Size[] sizes, Size preferred,
+                                         boolean requirePreferred, int frameRate) {
         if (sizes == null || sizes.length == 0) return null;
         if (preferred != null) {
-            for (Size size : sizes) if (size.equals(preferred)) return size;
+            for (Size size : sizes) {
+                if (size.equals(preferred)
+                        && VideoEncoderCapabilities.supportsSizeAndRate(size, frameRate)) {
+                    return size;
+                }
+            }
             if (requirePreferred) return null;
         }
         return Arrays.stream(sizes)
                 .filter(s -> s.getWidth() >= 640 && s.getHeight() >= 360)
                 .filter(s -> (double) s.getWidth() / s.getHeight() > 1.70
                         && (double) s.getWidth() / s.getHeight() < 1.80)
+                .filter(s -> VideoEncoderCapabilities.supportsSizeAndRate(s, frameRate))
                 .min(Comparator.comparingLong(s -> Math.abs(
                         (long) s.getWidth() * s.getHeight() - 1920L * 1080L)))
-                .orElseGet(() -> Arrays.stream(sizes).max(Comparator.comparingLong(
-                        s -> (long) s.getWidth() * s.getHeight())).orElse(null));
+                .orElseGet(() -> Arrays.stream(sizes)
+                        .filter(s -> VideoEncoderCapabilities.supportsSizeAndRate(s, frameRate))
+                        .max(Comparator.comparingLong(
+                                s -> (long) s.getWidth() * s.getHeight())).orElse(null));
     }
 
     private static String safeFolderName(String value) {

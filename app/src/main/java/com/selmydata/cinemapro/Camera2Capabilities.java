@@ -110,7 +110,9 @@ final class Camera2Capabilities {
                     Range<Integer>[] ranges = map.getHighSpeedVideoFpsRangesFor(highSpeedSize);
                     if (ranges == null) continue;
                     for (Range<Integer> range : ranges) {
-                        if (range.getUpper() > 30) {
+                        if (range.getUpper() > 30
+                                && VideoEncoderCapabilities.supportsSizeAndRate(
+                                        highSpeedSize, range.getUpper())) {
                             highSpeedOptions.add(new HighSpeedOption(highSpeedSize, range));
                         }
                     }

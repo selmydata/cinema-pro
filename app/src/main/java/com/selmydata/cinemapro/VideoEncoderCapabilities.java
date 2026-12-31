@@ -8,8 +8,73 @@ import android.util.Size;
 /** Conservative AVC bitrate selection bounded by advertised encoder capabilities. */
 final class VideoEncoderCapabilities {
     private static final String AVC_MIME = "video/avc";
+    private static volatile java.util.List<MediaCodecInfo.VideoCapabilities> cachedAvcCapabilities;
 
     private VideoEncoderCapabilities() {}
+
+    /**
+     * Returns encoder capabilities once per process. Capability enumeration is
+     * relatively expensive and is also used while populating the camera picker.
+     */
+    private static java.util.List<MediaCodecInfo.VideoCapabilities> avcCapabilities() {
+        java.util.List<MediaCodecInfo.VideoCapabilities> cached = cachedAvcCapabilities;
+        if (cached != null) return cached;
+        synchronized (VideoEncoderCapabilities.class) {
+            cached = cachedAvcCapabilities;
+            if (cached != null) return cached;
+            java.util.List<MediaCodecInfo.VideoCapabilities> found = new java.util.ArrayList<>();
+            try {
+                MediaCodecList codecs = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+                for (MediaCodecInfo codec : codecs.getCodecInfos()) {
+                    if (!codec.isEncoder()) continue;
+                    for (String type : codec.getSupportedTypes()) {
+                        if (!AVC_MIME.equalsIgnoreCase(type)) continue;
+                        try {
+                            MediaCodecInfo.VideoCapabilities video =
+                                    codec.getCapabilitiesForType(type).getVideoCapabilities();
+                            if (video != null) found.add(video);
+                        } catch (IllegalArgumentException | IllegalStateException ignored) {
+                            // Ignore malformed vendor codec entries.
+                        }
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // An empty list selects the conservative compatibility fallback below.
+            }
+            cached = java.util.Collections.unmodifiableList(found);
+            cachedAvcCapabilities = cached;
+            return cached;
+        }
+    }
+
+    static boolean supportsSize(Size size) {
+        if (size == null || size.getWidth() <= 0 || size.getHeight() <= 0) return false;
+        java.util.List<MediaCodecInfo.VideoCapabilities> capabilities = avcCapabilities();
+        if (capabilities.isEmpty()) return true;
+        for (MediaCodecInfo.VideoCapabilities video : capabilities) {
+            try {
+                if (video.isSizeSupported(size.getWidth(), size.getHeight())) return true;
+            } catch (IllegalArgumentException | IllegalStateException ignored) {
+            }
+        }
+        return false;
+    }
+
+    static boolean supportsSizeAndRate(Size size, int frameRate) {
+        if (size == null || size.getWidth() <= 0 || size.getHeight() <= 0 || frameRate <= 0) {
+            return false;
+        }
+        java.util.List<MediaCodecInfo.VideoCapabilities> capabilities = avcCapabilities();
+        if (capabilities.isEmpty()) return frameRate <= 60;
+        for (MediaCodecInfo.VideoCapabilities video : capabilities) {
+            try {
+                if (video.areSizeAndRateSupported(
+                        size.getWidth(), size.getHeight(), frameRate)) return true;
+            } catch (IllegalArgumentException | IllegalStateException ignored) {
+            }
+        }
+        return false;
+    }
 
     static int recommendedAvcBitrate(Size size, int frameRate) {
         int fallback = fallbackBitrate(size.getWidth(), size.getHeight(), frameRate);
