@@ -1741,9 +1741,17 @@ public final class MainActivity extends Activity {
         recordingFrameRate = recordingFps == null ? 30 : recordingFps.getUpper();
         boolean highSpeed = selectedHighSpeedOption != null;
         CameraParameters cameraParameters = previewController.snapshotParameters();
-        previewController.stopPreview(() -> videoRecorder.start(selected, preview,
-                recordingSize, recordingFps, highSpeed, cameraParameters, windFilterEnabled,
-                selectedAudioInputDeviceId, getProjectName(), new Camera2VideoRecorder.Listener() {
+        previewController.stopPreview(() -> {
+            // Activity can be backgrounded while the preview session is being released.
+            // Do not start a new recorder after onPause has cancelled this request.
+            if (!activityResumed || !recordingStarting) {
+                recordingStarting = false;
+                if (activityResumed) startSelectedPreview();
+                return;
+            }
+            videoRecorder.start(selected, preview, recordingSize, recordingFps, highSpeed,
+                    cameraParameters, windFilterEnabled, selectedAudioInputDeviceId,
+                    getProjectName(), new Camera2VideoRecorder.Listener() {
             @Override public void onStarted(File output) {
                 recordingStarting = false;
                 recording = true;
@@ -1788,10 +1796,11 @@ public final class MainActivity extends Activity {
                 setRecordingPresentation(false);
 
                 Log.e(TAG, message);
-                toast(message);
-                startSelectedPreview();
+                if (activityResumed) toast(message);
+                if (activityResumed) startSelectedPreview();
             }
-        }));
+        });
+        });
     }
 
     private void setRecordingPresentation(boolean active) {
@@ -2039,7 +2048,11 @@ public final class MainActivity extends Activity {
             try { unregisterReceiver(batteryReceiver); } catch (IllegalArgumentException ignored) {}
             batteryReceiverRegistered = false;
         }
-        if (videoRecorder != null && videoRecorder.isBusy()) videoRecorder.stop();
+        if (videoRecorder != null && videoRecorder.isBusy()) {
+            videoRecorder.stop();
+        } else if (recordingStarting) {
+            recordingStarting = false;
+        }
         if (previewController != null) previewController.stopPreview();
         super.onPause();
     }

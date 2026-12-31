@@ -92,7 +92,12 @@ final class CameraParameters {
     }
 
     static long frameDurationNs(long exposureTimeNs, Range<Integer> fpsRange) {
-        int fps = fpsRange == null ? 30 : Math.max(1, fpsRange.getUpper());
+        return frameDurationNs(exposureTimeNs,
+                fpsRange == null ? 30 : fpsRange.getUpper());
+    }
+
+    static long frameDurationNs(long exposureTimeNs, int framesPerSecond) {
+        int fps = Math.max(1, framesPerSecond);
         long framePeriodNs = (1_000_000_000L + fps - 1L) / fps;
         return Math.max(Math.max(1L, exposureTimeNs), framePeriodNs);
     }
