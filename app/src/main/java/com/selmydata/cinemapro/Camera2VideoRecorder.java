@@ -22,6 +22,7 @@ import android.util.Size;
 import android.util.Range;
 import android.view.Surface;
 import android.view.TextureView;
+import android.view.WindowManager;
 
 import java.io.File;
 import java.io.IOException;
@@ -155,12 +156,25 @@ final class Camera2VideoRecorder implements AutoCloseable {
             }
             outputFile = new File(folder, "CinemaPro-" + System.currentTimeMillis() + ".mp4");
 
+            Integer sensorOrientationValue =
+                    c.get(CameraCharacteristics.SENSOR_ORIENTATION);
+            int sensorOrientation = sensorOrientationValue == null ? 0 : sensorOrientationValue;
+            Integer facing = c.get(CameraCharacteristics.LENS_FACING);
+            boolean frontFacing = facing != null
+                    && facing == CameraCharacteristics.LENS_FACING_FRONT;
+            WindowManager windowManager = (WindowManager)
+                    appContext.getSystemService(Context.WINDOW_SERVICE);
+            int displayRotation = windowManager == null
+                    ? Surface.ROTATION_0 : windowManager.getDefaultDisplay().getRotation();
+            int orientationHint = CameraOrientation.calculate(sensorOrientation,
+                    CameraOrientation.displayRotationDegrees(displayRotation), frontFacing);
+
             texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
             previewSurface = new Surface(texture);
             AudioDeviceInfo preferredInput = findPreferredInput(requestedAudioDeviceId);
             recorder = createRecorder(size, outputFile,
                     requestedFpsRange == null ? 30 : requestedFpsRange.getUpper(),
-                    preferredInput, requestedNoiseSuppression);
+                    orientationHint, preferredInput, requestedNoiseSuppression);
             recorderSurface = recorder.getSurface();
 
             manager.openCamera(lens.parentId, new CameraDevice.StateCallback() {
@@ -205,7 +219,7 @@ final class Camera2VideoRecorder implements AutoCloseable {
     }
 
     private MediaRecorder createRecorder(Size size, File file, int frameRate,
-                                         AudioDeviceInfo preferredInput,
+                                         int orientationHint, AudioDeviceInfo preferredInput,
                                          boolean voiceProcessedInput) throws IOException {
         MediaRecorder value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 ? new MediaRecorder(appContext) : new MediaRecorder();
@@ -220,17 +234,28 @@ final class Camera2VideoRecorder implements AutoCloseable {
         value.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
         value.setOutputFile(file.getAbsolutePath());
         frameRate = Math.max(1, frameRate);
-        long suggestedBitrate = (long) size.getWidth() * size.getHeight()
-                * frameRate * 2L;
-        value.setVideoEncodingBitRate((int) Math.min(100_000_000L,
-                Math.max(4_000_000L, suggestedBitrate)));
+        value.setVideoEncodingBitRate(VideoEncoderCapabilities.recommendedAvcBitrate(
+                size, frameRate));
         value.setVideoFrameRate(frameRate);
         value.setVideoSize(size.getWidth(), size.getHeight());
         value.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
         value.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
         value.setAudioEncodingBitRate(192_000);
         value.setAudioSamplingRate(48_000);
-        value.setOrientationHint(0);
+        value.setOrientationHint(orientationHint);
+        value.setOnErrorListener((failedRecorder, what, extra) -> worker.post(() -> {
+            if (closed || stopping || failedRecorder != recorder) return;
+            fail("MediaRecorder error " + what + " (extra " + extra + ")");
+        }));
+        value.setOnInfoListener((infoRecorder, what, extra) -> {
+            if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED
+                    || what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+                worker.post(() -> {
+                    if (closed || infoRecorder != recorder || stopping) return;
+                    stop();
+                });
+            }
+        });
         value.prepare();
         return value;
     }
