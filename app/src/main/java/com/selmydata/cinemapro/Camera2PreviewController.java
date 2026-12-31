@@ -34,7 +34,7 @@ import java.util.concurrent.Executor;
  */
 final class Camera2PreviewController implements AutoCloseable {
     interface Listener {
-        void onPreviewSizeResolved(Size actualSize);
+        void onPreviewSizeResolved(Size actualSize, int sensorOrientation, boolean frontFacing);
         void onStarted();
         void onError(String message);
     }
@@ -133,6 +133,12 @@ final class Camera2PreviewController implements AutoCloseable {
 
             try {
                 CameraCharacteristics c = manager.getCameraCharacteristics(lens.parentId);
+                Integer sensorOrientationValue = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
+                int sensorOrientation = sensorOrientationValue == null
+                        ? 0 : sensorOrientationValue;
+                Integer facing = c.get(CameraCharacteristics.LENS_FACING);
+                boolean frontFacing = facing != null
+                        && facing == CameraCharacteristics.LENS_FACING_FRONT;
                 android.hardware.camera2.params.StreamConfigurationMap map =
                         c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
                 Size desiredSize = highSpeedPreviewSize != null
@@ -146,7 +152,7 @@ final class Camera2PreviewController implements AutoCloseable {
                 texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
                 main.post(() -> {
                     if (!closed && request == generation && listener != null) {
-                        listener.onPreviewSizeResolved(size);
+                        listener.onPreviewSizeResolved(size, sensorOrientation, frontFacing);
                     }
                 });
                 surface = new Surface(texture);

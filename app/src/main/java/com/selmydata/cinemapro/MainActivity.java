@@ -167,6 +167,8 @@ public final class MainActivity extends Activity {
     private Camera2Capabilities.HighSpeedOption selectedHighSpeedOption;
     private Size selectedPreviewSize;
     private Size actualPreviewStreamSize;
+    private int actualPreviewSensorOrientation;
+    private boolean actualPreviewFrontFacing;
     private boolean started;
     private boolean recording;
     private boolean recordingStarting;
@@ -1269,13 +1271,11 @@ public final class MainActivity extends Activity {
 
         Size geometrySize = actualPreviewStreamSize != null
                 ? actualPreviewStreamSize : selectedPreviewSize;
-        float streamAspect = geometrySize == null ? 16f / 9f
-                : geometrySize.getWidth() / (float) geometrySize.getHeight();
         float viewfinderAspect = width / (float) height;
 
-        // The TextureView must occupy the full 21:9 Sony viewfinder. Its buffer
-        // is center-cropped by matrix instead of shrinking the view and leaving
-        // black side bars around a 4:3/16:9 camera stream.
+        // Keep the Sony 21:9 viewport fixed. Camera2 delivers sensor-oriented
+        // buffers, so correct the sensor/display rotation first, then center-crop
+        // the rotated image to fill the viewport without stretching it.
         ViewGroup.LayoutParams rawPreviewParams = preview.getLayoutParams();
         if (rawPreviewParams instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawPreviewParams;
@@ -1288,14 +1288,13 @@ public final class MainActivity extends Activity {
             }
         }
 
-        Matrix crop = new Matrix();
-        if (viewfinderAspect > streamAspect + 0.001f) {
-            crop.setScale(1f, viewfinderAspect / streamAspect,
-                    width / 2f, height / 2f);
-        } else if (streamAspect > viewfinderAspect + 0.001f) {
-            crop.setScale(streamAspect / viewfinderAspect, 1f,
-                    width / 2f, height / 2f);
-        }
+        int displayRotationDegrees = PreviewFraming.surfaceRotationToDegrees(
+                getWindowManager().getDefaultDisplay().getRotation());
+        int relativeRotationDegrees = PreviewFraming.relativeRotationDegrees(
+                actualPreviewSensorOrientation, displayRotationDegrees,
+                actualPreviewFrontFacing);
+        Matrix crop = PreviewFraming.createCenterCropTransform(
+                width, height, geometrySize, relativeRotationDegrees);
         preview.setTransform(crop);
 
         if (touchFocusView != null) {
@@ -1908,11 +1907,17 @@ public final class MainActivity extends Activity {
     private void startSelectedPreview() {
         previewFrameReceived = false;
         actualPreviewStreamSize = null;
+        actualPreviewSensorOrientation = 0;
+        actualPreviewFrontFacing = false;
         updatePreviewViewport();
         if (selected == null || preview == null || !preview.isAvailable()) return;
         previewController.start(selected, preview, new Camera2PreviewController.Listener() {
-            @Override public void onPreviewSizeResolved(Size actualSize) {
+            @Override public void onPreviewSizeResolved(Size actualSize,
+                                                         int sensorOrientation,
+                                                         boolean frontFacing) {
                 actualPreviewStreamSize = actualSize;
+                actualPreviewSensorOrientation = sensorOrientation;
+                actualPreviewFrontFacing = frontFacing;
                 updatePreviewViewport();
             }
 
