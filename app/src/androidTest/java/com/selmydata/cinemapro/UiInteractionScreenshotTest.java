@@ -765,15 +765,21 @@ public final class UiInteractionScreenshotTest {
         private void publishToSharedPictures(String filename, String mimeType, byte[] content)
                 throws Exception {
             Context context = instrumentation.getTargetContext();
+            boolean imageArtifact = mimeType.startsWith("image/");
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
             values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_PICTURES + "/CinemaPro-CI");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, imageArtifact
+                    ? Environment.DIRECTORY_PICTURES + "/CinemaPro-CI"
+                    : Environment.DIRECTORY_DOWNLOADS + "/CinemaPro-CI");
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
 
-            Uri uri = context.getContentResolver().insert(
-                    MediaStore.Files.getContentUri("external"), values);
+            // MediaStore.Files restricts primary directories to Download/Documents.
+            // Use the media-specific collections for Pictures and Downloads.
+            Uri collection = imageArtifact
+                    ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            Uri uri = context.getContentResolver().insert(collection, values);
             assertNotNull("MediaStore refused interaction artifact " + filename, uri);
             try (OutputStream output = context.getContentResolver().openOutputStream(uri, "w")) {
                 assertNotNull("Could not open MediaStore output for " + filename, output);
