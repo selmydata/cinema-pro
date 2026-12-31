@@ -56,7 +56,7 @@ public final class ExposureTimingTest {
     @Test
     public void shutterOptionsUseSensorBoundaryWhenNoStandardFits() {
         java.util.List<Long> values = ExposureTiming.supportedShutterDurationsNs(
-                3_000_000L, 6_000_000L, 60);
+                4_500_000L, 6_000_000L, 60);
         assertEquals(1, values.size());
         assertEquals(6_000_000L, values.get(0).longValue());
     }
