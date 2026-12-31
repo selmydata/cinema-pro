@@ -47,6 +47,7 @@ final class Camera2Capabilities {
     final Size[] previewSizes;
     final boolean manualSensor;
     final boolean manualPostProcessing;
+    final boolean awbLockAvailable;
     final boolean opticalStabilization;
     final boolean videoStabilization;
     final float minZoomRatio;
@@ -61,7 +62,7 @@ final class Camera2Capabilities {
             List<HighSpeedOption> highSpeedOptions, float[] apertures,
             float minimumFocusDistance, Size[] previewSizes,
             boolean manualSensor, boolean manualPostProcessing,
-            boolean opticalStabilization, boolean videoStabilization,
+            boolean awbLockAvailable, boolean opticalStabilization, boolean videoStabilization,
             float minZoomRatio, float maxZoomRatio) {
         this.cameraId = cameraId;
         this.sensitivityRange = sensitivityRange;
@@ -78,6 +79,7 @@ final class Camera2Capabilities {
         this.previewSizes = previewSizes == null ? new Size[0] : previewSizes.clone();
         this.manualSensor = manualSensor;
         this.manualPostProcessing = manualPostProcessing;
+        this.awbLockAvailable = awbLockAvailable;
         this.opticalStabilization = opticalStabilization;
         this.videoStabilization = videoStabilization;
         this.minZoomRatio = minZoomRatio;
@@ -142,6 +144,7 @@ final class Camera2Capabilities {
                 c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES),
                 valueOr(c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE), 0f),
                 sizes, manualSensor, manualPost,
+                Boolean.TRUE.equals(c.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)),
                 contains(stabilization, CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON),
                 contains(videoStab, CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON),
                 minZoomRatio, maxZoomRatio);

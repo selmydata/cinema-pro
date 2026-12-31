@@ -19,6 +19,8 @@ final class CameraParameters {
             });
 
     final int awbMode;
+    final boolean awbLock;
+    final boolean awbLockSupported;
     final int tonemapMode;
     final int afMode;
     final Integer exposureCompensation;
@@ -32,12 +34,15 @@ final class CameraParameters {
     final float zoomRatio;
     final Rect activeArray;
 
-    CameraParameters(int awbMode, int tonemapMode, int afMode,
+    CameraParameters(int awbMode, boolean awbLock, boolean awbLockSupported,
+            int tonemapMode, int afMode,
             Integer exposureCompensation, Integer manualIso, Long manualExposureNs,
             Float manualFocusDiopters, Float aperture, Range<Integer> targetFpsRange,
             boolean videoStabilization, RggbChannelVector whiteBalanceGains,
             float zoomRatio, Rect activeArray) {
         this.awbMode = awbMode;
+        this.awbLock = awbLock;
+        this.awbLockSupported = awbLockSupported;
         this.tonemapMode = tonemapMode;
         this.afMode = afMode;
         this.exposureCompensation = exposureCompensation;
@@ -63,6 +68,9 @@ final class CameraParameters {
             builder.set(CaptureRequest.COLOR_CORRECTION_GAINS, whiteBalanceGains);
         } else {
             builder.set(CaptureRequest.CONTROL_AWB_MODE, awbMode);
+            if (awbLockSupported) {
+                builder.set(CaptureRequest.CONTROL_AWB_LOCK, awbLock);
+            }
             builder.set(CaptureRequest.COLOR_CORRECTION_MODE,
                     CaptureRequest.COLOR_CORRECTION_MODE_FAST);
             builder.set(CaptureRequest.COLOR_CORRECTION_TRANSFORM, null);

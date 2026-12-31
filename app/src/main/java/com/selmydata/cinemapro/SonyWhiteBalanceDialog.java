@@ -17,6 +17,7 @@ final class SonyWhiteBalanceDialog {
     interface Listener {
         void onModeSelected(int index);
         void onCustomAdjustment(int kelvin, int tint);
+        void onLockChanged(boolean locked);
     }
 
     private static final String TAG = "cinema-pro-setting-overlay";
@@ -25,7 +26,8 @@ final class SonyWhiteBalanceDialog {
     private SonyWhiteBalanceDialog() {}
 
     static void show(Activity activity, int selectedIndex, int kelvin, int tint,
-                     boolean customSupported, Listener listener) {
+                     boolean customSupported, boolean awbLockSupported,
+                     boolean initiallyLocked, Listener listener) {
         if (activity == null || activity.isFinishing()) return;
         FrameLayout host = activity.findViewById(R.id.control_frame);
         if (host == null) return;
@@ -68,6 +70,25 @@ final class SonyWhiteBalanceDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         int initial = Math.max(0, Math.min(OPTIONS.length - 1, selectedIndex));
+        final boolean[] customSelected = {initial == 0};
+        final boolean[] lockState = {awbLockSupported && initiallyLocked && !customSelected[0]};
+        Runnable updateLockUi = () -> {
+            if (lockValue != null) lockValue.setText(lockState[0] ? "On" : "Off");
+            if (topButton != null) {
+                boolean enabled = awbLockSupported && !customSelected[0];
+                topButton.setEnabled(enabled);
+                topButton.setAlpha(enabled ? 1f : 0.4f);
+            }
+        };
+        if (topButton != null) {
+            topButton.setOnClickListener(v -> {
+                if (!awbLockSupported || customSelected[0]) return;
+                lockState[0] = !lockState[0];
+                updateLockUi.run();
+                if (listener != null) listener.onLockChanged(lockState[0]);
+            });
+        }
+        updateLockUi.run();
         TextView[] rows = new TextView[OPTIONS.length];
         for (int i = 0; i < OPTIONS.length; i++) {
             final int index = i;
@@ -84,6 +105,12 @@ final class SonyWhiteBalanceDialog {
             row.setEnabled(index != 0 || customSupported);
             row.setAlpha(index == 0 && !customSupported ? 0.45f : 1f);
             row.setOnClickListener(v -> {
+                customSelected[0] = index == 0;
+                if (customSelected[0] && lockState[0]) {
+                    lockState[0] = false;
+                    if (listener != null) listener.onLockChanged(false);
+                }
+                updateLockUi.run();
                 updateSelection(activity, rows, index);
                 if (listener != null) listener.onModeSelected(index);
             });
@@ -99,13 +126,21 @@ final class SonyWhiteBalanceDialog {
         tintSlider.setProgress(Math.max(0, Math.min(100, (tint + 100) / 2)));
         addSlider(root, activity, tintSlider);
 
-        final boolean[] customSelected = {initial == 0};
+        temperature.setEnabled(customSupported);
+        tintSlider.setEnabled(customSupported);
+        temperature.setAlpha(customSupported ? 1f : 0.4f);
+        tintSlider.setAlpha(customSupported ? 1f : 0.4f);
         temperature.setOnSeekBarChangeListener(new SimpleSeekListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (!fromUser) return;
+                if (!fromUser || !customSupported) return;
                 customSelected[0] = true;
+                if (lockState[0]) {
+                    lockState[0] = false;
+                    if (listener != null) listener.onLockChanged(false);
+                }
+                updateLockUi.run();
                 updateSelection(activity, rows, 0);
-                if (customSupported && listener != null) {
+                if (listener != null) {
                     int newKelvin = 2000 + progress * 80;
                     int newTint = tintSlider.getProgress() * 2 - 100;
                     listener.onCustomAdjustment(newKelvin, newTint);
@@ -114,10 +149,15 @@ final class SonyWhiteBalanceDialog {
         });
         tintSlider.setOnSeekBarChangeListener(new SimpleSeekListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (!fromUser) return;
+                if (!fromUser || !customSupported) return;
                 customSelected[0] = true;
+                if (lockState[0]) {
+                    lockState[0] = false;
+                    if (listener != null) listener.onLockChanged(false);
+                }
+                updateLockUi.run();
                 updateSelection(activity, rows, 0);
-                if (customSupported && listener != null) {
+                if (listener != null) {
                     int newKelvin = 2000 + temperature.getProgress() * 80;
                     int newTint = progress * 2 - 100;
                     listener.onCustomAdjustment(newKelvin, newTint);

@@ -66,6 +66,8 @@ final class Camera2PreviewController implements AutoCloseable {
     private volatile Size highSpeedPreviewSize;
 
     private volatile int awbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
+    private volatile boolean awbLock;
+    private volatile boolean awbLockAvailable;
     private volatile int tonemapMode = CaptureRequest.TONEMAP_MODE_FAST;
     private volatile int afMode = CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
     private volatile Integer exposureCompensation = 0;
@@ -102,6 +104,8 @@ final class Camera2PreviewController implements AutoCloseable {
     void resetForLens(int whiteBalanceMode, int autofocusMode,
                        Range<Integer> defaultFpsRange, Size defaultPreviewSize) {
         awbMode = whiteBalanceMode;
+        awbLock = false;
+        awbLockAvailable = false;
         afMode = autofocusMode;
         tonemapMode = CaptureRequest.TONEMAP_MODE_FAST;
         exposureCompensation = 0;
@@ -133,6 +137,8 @@ final class Camera2PreviewController implements AutoCloseable {
 
             try {
                 CameraCharacteristics c = manager.getCameraCharacteristics(lens.parentId);
+                awbLockAvailable = Boolean.TRUE.equals(
+                        c.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE));
                 Integer sensorOrientationValue = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
                 int sensorOrientation = sensorOrientationValue == null
                         ? 0 : sensorOrientationValue;
@@ -261,7 +267,8 @@ final class Camera2PreviewController implements AutoCloseable {
     }
 
     CameraParameters snapshotParameters() {
-        return new CameraParameters(awbMode, tonemapMode, afMode,
+        return new CameraParameters(awbMode, awbLock, awbLockAvailable,
+                tonemapMode, afMode,
                 exposureCompensation, manualIso, manualExposureNs,
                 manualFocusDiopters, aperture, targetFpsRange,
                 videoStabilization, whiteBalanceGains, zoomRatio, activeArray);
@@ -352,6 +359,14 @@ final class Camera2PreviewController implements AutoCloseable {
     void setWhiteBalanceMode(int mode) {
         awbMode = mode;
         whiteBalanceGains = null;
+        if (mode == CaptureRequest.CONTROL_AWB_MODE_OFF) awbLock = false;
+        updateRepeatingRequest();
+    }
+
+    void setAwbLock(boolean enabled) {
+        awbLock = enabled && awbLockAvailable
+                && awbMode != CaptureRequest.CONTROL_AWB_MODE_OFF
+                && whiteBalanceGains == null;
         updateRepeatingRequest();
     }
 
@@ -361,6 +376,7 @@ final class Camera2PreviewController implements AutoCloseable {
                 rgb[0], rgb[1], rgb[2], tint);
         whiteBalanceGains = new RggbChannelVector(gains[0], gains[1], gains[1], gains[2]);
         awbMode = CaptureRequest.CONTROL_AWB_MODE_OFF;
+        awbLock = false;
         updateRepeatingRequest();
     }
 

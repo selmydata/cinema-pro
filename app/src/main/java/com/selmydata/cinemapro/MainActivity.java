@@ -166,6 +166,7 @@ public final class MainActivity extends Activity {
     private boolean manualExposureActive;
     private double autoExposureProduct;
     private boolean customWhiteBalance;
+    private boolean whiteBalanceLocked;
     private int whiteBalanceKelvin = 5600;
     private int whiteBalanceTint;
     private int selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_AUTO;
@@ -809,7 +810,8 @@ public final class MainActivity extends Activity {
             current = 1;
         }
         SonyWhiteBalanceDialog.show(this, current, whiteBalanceKelvin, whiteBalanceTint,
-                capabilities.manualPostProcessing, new SonyWhiteBalanceDialog.Listener() {
+                capabilities.manualPostProcessing, capabilities.awbLockAvailable,
+                whiteBalanceLocked, new SonyWhiteBalanceDialog.Listener() {
                     @Override public void onModeSelected(int index) {
                         customWhiteBalance = index == 0;
                         if (index == 0) {
@@ -818,6 +820,8 @@ public final class MainActivity extends Activity {
                                 toast("Custom white balance requires manual post-processing support");
                                 return;
                             }
+                            whiteBalanceLocked = false;
+                            previewController.setAwbLock(false);
                             previewController.setCustomWhiteBalance(whiteBalanceKelvin, whiteBalanceTint);
                             wbTile.setValue("CUSTOM");
                             return;
@@ -840,9 +844,24 @@ public final class MainActivity extends Activity {
                         whiteBalanceKelvin = kelvin;
                         whiteBalanceTint = tint;
                         customWhiteBalance = true;
+                        whiteBalanceLocked = false;
+                        previewController.setAwbLock(false);
                         selectedAwbMode = CaptureRequest.CONTROL_AWB_MODE_OFF;
                         previewController.setCustomWhiteBalance(kelvin, tint);
                         wbTile.setValue(String.format(Locale.US, "%dK", kelvin));
+                    }
+
+                    @Override public void onLockChanged(boolean locked) {
+                        if (locked && (capabilities == null || !capabilities.awbLockAvailable
+                                || customWhiteBalance
+                                || selectedAwbMode == CaptureRequest.CONTROL_AWB_MODE_OFF)) {
+                            whiteBalanceLocked = false;
+                            previewController.setAwbLock(false);
+                            toast("AWB lock is unavailable for this white-balance mode");
+                            return;
+                        }
+                        whiteBalanceLocked = locked;
+                        previewController.setAwbLock(locked);
                     }
                 });
     }
