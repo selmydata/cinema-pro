@@ -1691,9 +1691,11 @@ public final class MainActivity extends Activity {
                 actualPreviewFrontFacing);
         int streamWidth = geometrySize == null ? 16 : geometrySize.getWidth();
         int streamHeight = geometrySize == null ? 9 : geometrySize.getHeight();
-        Matrix crop = PreviewFraming.createCenterCropTransform(
-                width, height, streamWidth, streamHeight, relativeRotationDegrees);
-        preview.setTransform(crop);
+        Matrix transform = PreviewFraming.createTextureViewTransform(
+                width, height, streamWidth, streamHeight,
+                actualPreviewSensorOrientation, displayRotationDegrees,
+                relativeRotationDegrees);
+        preview.setTransform(transform);
 
         if (touchFocusView != null) {
             ViewGroup.LayoutParams rawFocusParams = touchFocusView.getLayoutParams();

@@ -4,8 +4,12 @@ import android.graphics.Matrix;
 import android.view.Surface;
 
 /**
- * Converts a sensor-oriented Camera2 buffer into a correctly oriented,
- * center-cropped image for the fixed 21:9 Cinema Pro viewfinder.
+ * Builds the TextureView transform used by the Camera2 preview.
+ *
+ * TextureView already applies the camera sensor-orientation correction. The
+ * app must compensate for display rotation separately, while using the
+ * sensor/display relative rotation to decide which stream dimension maps to
+ * each view axis.
  */
 final class PreviewFraming {
     private PreviewFraming() {}
@@ -33,31 +37,65 @@ final class PreviewFraming {
     }
 
     /**
-     * Returns {inverseBufferScaleX, inverseBufferScaleY, uniformFillScale}.
-     * TextureView maps the camera buffer into the view bounds before applying
-     * its transform. Undo that non-uniform mapping, rotate the raw buffer, then
-     * uniformly scale it until the viewport is filled (center crop).
+     * TextureView handles sensor orientation internally. This is the remaining
+     * rotation needed to put the texture in the current display orientation.
      */
-    static float[] centerCropParameters(int viewWidth, int viewHeight,
-                                        int streamWidth, int streamHeight,
-                                        int rotationDegrees) {
-        if (viewWidth <= 0 || viewHeight <= 0 || streamWidth <= 0 || streamHeight <= 0) {
-            return new float[]{1f, 1f, 1f};
-        }
-        float inverseBufferScaleX = streamWidth / (float) viewWidth;
-        float inverseBufferScaleY = streamHeight / (float) viewHeight;
-        boolean quarterTurn = normalizeDegrees(rotationDegrees) % 180 != 0;
-        float displayedWidth = quarterTurn ? streamHeight : streamWidth;
-        float displayedHeight = quarterTurn ? streamWidth : streamHeight;
-        float fillScale = Math.max(viewWidth / displayedWidth,
-                viewHeight / displayedHeight);
-        return new float[]{inverseBufferScaleX, inverseBufferScaleY, fillScale};
+    static int displayRotationCompensationDegrees(int displayRotationDegrees) {
+        return -normalizeDegrees(displayRotationDegrees);
     }
 
     /**
-     * Inverts the rotation applied to the preview transform. The current preview
-     * is not mirrored for front-facing cameras, so this mapping deliberately
-     * mirrors only the actual display rotation and not the camera facing.
+     * Returns the X/Y scale factors for the TextureView transform. These
+     * compensate for TextureView's initial fill mapping and then uniformly
+     * scale the preview to fill the view without changing its aspect ratio.
+     *
+     * The sensorOrientation == 0 branch is intentional: landscape-native
+     * devices and camera modules have a different initial buffer-axis mapping.
+     */
+    static float[] textureViewScaleParameters(int viewWidth, int viewHeight,
+                                              int streamWidth, int streamHeight,
+                                              int sensorOrientation,
+                                              int relativeRotationDegrees) {
+        if (viewWidth <= 0 || viewHeight <= 0
+                || streamWidth <= 0 || streamHeight <= 0) {
+            return new float[]{1f, 1f};
+        }
+
+        boolean rotationRequired = normalizeDegrees(relativeRotationDegrees) % 180 != 0;
+        float scaleX;
+        float scaleY;
+
+        if (normalizeDegrees(sensorOrientation) == 0) {
+            scaleX = rotationRequired
+                    ? viewWidth / (float) streamWidth
+                    : viewWidth / (float) streamHeight;
+            scaleY = rotationRequired
+                    ? viewHeight / (float) streamHeight
+                    : viewHeight / (float) streamWidth;
+        } else {
+            scaleX = rotationRequired
+                    ? viewWidth / (float) streamHeight
+                    : viewWidth / (float) streamWidth;
+            scaleY = rotationRequired
+                    ? viewHeight / (float) streamWidth
+                    : viewHeight / (float) streamHeight;
+        }
+
+        float finalScale = Math.max(scaleX, scaleY);
+        if (rotationRequired) {
+            return new float[]{finalScale / scaleX, finalScale / scaleY};
+        }
+
+        return new float[]{
+                viewHeight / (float) viewWidth / scaleY * finalScale,
+                viewWidth / (float) viewHeight / scaleX * finalScale
+        };
+    }
+
+    /**
+     * Inverts the preview rotation for touch-to-sensor coordinate conversion.
+     * The preview is not mirrored for front-facing cameras, so only the
+     * computed rotation is reversed here.
      */
     static float[] mapViewToSensorCoordinates(float viewX, float viewY,
                                                int viewWidth, int viewHeight,
@@ -78,24 +116,24 @@ final class PreviewFraming {
         }
     }
 
-    static Matrix createCenterCropTransform(int viewWidth, int viewHeight,
-                                             int streamWidth, int streamHeight,
-                                             int rotationDegrees) {
+    static Matrix createTextureViewTransform(int viewWidth, int viewHeight,
+                                              int streamWidth, int streamHeight,
+                                              int sensorOrientation,
+                                              int displayRotationDegrees,
+                                              int relativeRotationDegrees) {
         Matrix transform = new Matrix();
         if (viewWidth <= 0 || viewHeight <= 0) return transform;
 
         float centerX = viewWidth / 2f;
         float centerY = viewHeight / 2f;
-        int rotation = normalizeDegrees(rotationDegrees);
-        float[] parameters = centerCropParameters(
-                viewWidth, viewHeight, streamWidth, streamHeight, rotation);
+        float[] scale = textureViewScaleParameters(
+                viewWidth, viewHeight, streamWidth, streamHeight,
+                sensorOrientation, relativeRotationDegrees);
 
-        // Matrix post operations left-multiply: final = uniformScale * rotation
-        // * inverseInitialTextureMapping. This produces the standard Camera2
-        // center-crop mapping for both 0/180 and 90/270 degree orientations.
-        transform.setScale(parameters[0], parameters[1], centerX, centerY);
-        transform.postRotate(rotation, centerX, centerY);
-        transform.postScale(parameters[2], parameters[2], centerX, centerY);
+        transform.setScale(scale[0], scale[1], centerX, centerY);
+        transform.postRotate(
+                displayRotationCompensationDegrees(displayRotationDegrees),
+                centerX, centerY);
         return transform;
     }
 
